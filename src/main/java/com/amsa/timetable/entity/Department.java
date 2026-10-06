@@ -11,31 +11,43 @@ public class Department {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
-    private String departmentCode; // e.g. "CSE", "IT", "BCA", "ECE"
+    @Column(name = "department_code", unique = true, nullable = false)
+    private String departmentCode = "GEN"; // e.g. "CSE", "IT", "BCA", "ECE"
 
-    @Column(nullable = false)
-    private String departmentName; // e.g. "Computer Science & Engineering"
+    @Column(name = "department_name", nullable = false)
+    private String departmentName = "General Department"; // e.g. "Computer Science & Engineering"
 
-    private String hodName; // e.g. "Dr. Sanjeev Roy"
+    private String hodName = "Department Head"; // e.g. "Dr. Sanjeev Roy"
     private String contactEmail;
-    private String building; // e.g. "Academic Block A"
+    private String building = "Main Academic Block"; // e.g. "Academic Block A"
+    private String floor = "1st Floor";
+    private String description;
+    private Integer coursesCount = 3;
     private boolean active = true;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public Department() {}
+    public Department() {
+        if (this.createdAt == null) this.createdAt = LocalDateTime.now();
+    }
 
     @PrePersist
+    @PreUpdate
     public void onCreate() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
+        if (this.departmentCode == null || this.departmentCode.trim().isEmpty()) {
+            this.departmentCode = "DEPT";
+        }
+        if (this.departmentName == null || this.departmentName.trim().isEmpty()) {
+            this.departmentName = "Department of " + this.departmentCode;
+        }
     }
 
     public Department(String departmentCode, String departmentName, String hodName, String contactEmail, String building) {
-        this.departmentCode = departmentCode;
-        this.departmentName = departmentName;
+        this.departmentCode = departmentCode != null ? departmentCode : "DEPT";
+        this.departmentName = departmentName != null ? departmentName : "Department";
         this.hodName = hodName;
         this.contactEmail = contactEmail;
         this.building = building;
@@ -47,10 +59,34 @@ public class Department {
     public void setId(Long id) { this.id = id; }
 
     public String getDepartmentCode() { return departmentCode; }
-    public void setDepartmentCode(String departmentCode) { this.departmentCode = departmentCode; }
+    public void setDepartmentCode(String departmentCode) {
+        if (departmentCode != null && !departmentCode.trim().isEmpty()) {
+            this.departmentCode = departmentCode;
+        }
+    }
+
+    // Alias for frontend code
+    public String getCode() { return departmentCode; }
+    public void setCode(String code) {
+        if (code != null && !code.trim().isEmpty()) {
+            this.departmentCode = code;
+        }
+    }
 
     public String getDepartmentName() { return departmentName; }
-    public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
+    public void setDepartmentName(String departmentName) {
+        if (departmentName != null && !departmentName.trim().isEmpty()) {
+            this.departmentName = departmentName;
+        }
+    }
+
+    // Alias for frontend name
+    public String getName() { return departmentName; }
+    public void setName(String name) {
+        if (name != null && !name.trim().isEmpty()) {
+            this.departmentName = name;
+        }
+    }
 
     public String getHodName() { return hodName; }
     public void setHodName(String hodName) { this.hodName = hodName; }
@@ -60,6 +96,15 @@ public class Department {
 
     public String getBuilding() { return building; }
     public void setBuilding(String building) { this.building = building; }
+
+    public String getFloor() { return floor; }
+    public void setFloor(String floor) { this.floor = floor; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public Integer getCoursesCount() { return coursesCount; }
+    public void setCoursesCount(Integer coursesCount) { this.coursesCount = coursesCount; }
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }

@@ -38,6 +38,12 @@ public class AcademicSetupController {
 
     @PostMapping("/years")
     public ResponseEntity<AcademicYear> createYear(@RequestBody AcademicYear year) {
+        if (year.getTerm() == null || year.getTerm().trim().isEmpty()) {
+            year.setTerm("ODD_SEMESTER");
+        }
+        if (year.getYearCode() == null || year.getYearCode().trim().isEmpty()) {
+            year.setYearCode("2026-27");
+        }
         if (year.isCurrent()) {
             academicYearRepository.findAll().forEach(y -> {
                 y.setCurrent(false);
@@ -79,6 +85,12 @@ public class AcademicSetupController {
 
     @PostMapping("/departments")
     public ResponseEntity<Department> createDepartment(@RequestBody Department dept) {
+        if (dept.getDepartmentCode() == null || dept.getDepartmentCode().trim().isEmpty()) {
+            dept.setDepartmentCode("DEPT");
+        }
+        if (dept.getDepartmentName() == null || dept.getDepartmentName().trim().isEmpty()) {
+            dept.setDepartmentName("Department of " + dept.getDepartmentCode());
+        }
         Department saved = departmentRepository.save(dept);
         auditService.log("CREATE_DEPARTMENT", "Department", saved.getId().toString(), "Created department: " + saved.getDepartmentName());
         return ResponseEntity.ok(saved);

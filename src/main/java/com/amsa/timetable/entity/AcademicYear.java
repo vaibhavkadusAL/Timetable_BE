@@ -11,30 +11,41 @@ public class AcademicYear {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false)
-    private String yearCode; // e.g. "2026-27", "2025-26"
+    @Column(name = "year_code", unique = true, nullable = false)
+    private String yearCode = "2026-27"; // e.g. "2026-27", "2025-26"
 
     @Column(nullable = false)
-    private String term; // e.g. "ODD_SEMESTER", "EVEN_SEMESTER", "ANNUAL"
+    private String term = "ODD_SEMESTER"; // e.g. "ODD_SEMESTER", "EVEN_SEMESTER", "ANNUAL"
 
     private boolean isCurrent = false;
-    private String startDate; // e.g. "2026-07-01"
-    private String endDate;   // e.g. "2026-12-31"
+    private String startDate = "2026-07-01"; // e.g. "2026-07-01"
+    private String endDate = "2027-06-30";   // e.g. "2026-12-31"
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public AcademicYear() {}
+    public AcademicYear() {
+        if (this.term == null) this.term = "ODD_SEMESTER";
+        if (this.yearCode == null) this.yearCode = "2026-27";
+        if (this.createdAt == null) this.createdAt = LocalDateTime.now();
+    }
 
     @PrePersist
+    @PreUpdate
     public void onCreate() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
+        if (this.term == null || this.term.trim().isEmpty()) {
+            this.term = "ODD_SEMESTER";
+        }
+        if (this.yearCode == null || this.yearCode.trim().isEmpty()) {
+            this.yearCode = "2026-27";
+        }
     }
 
     public AcademicYear(String yearCode, String term, boolean isCurrent, String startDate, String endDate) {
-        this.yearCode = yearCode;
-        this.term = term;
+        this.yearCode = (yearCode != null && !yearCode.trim().isEmpty()) ? yearCode : "2026-27";
+        this.term = (term != null && !term.trim().isEmpty()) ? term : "ODD_SEMESTER";
         this.isCurrent = isCurrent;
         this.startDate = startDate;
         this.endDate = endDate;
@@ -45,10 +56,24 @@ public class AcademicYear {
     public void setId(Long id) { this.id = id; }
 
     public String getYearCode() { return yearCode; }
-    public void setYearCode(String yearCode) { this.yearCode = yearCode; }
+    public void setYearCode(String yearCode) {
+        if (yearCode != null && !yearCode.trim().isEmpty()) {
+            this.yearCode = yearCode;
+        }
+    }
 
-    public String getTerm() { return term; }
-    public void setTerm(String term) { this.term = term; }
+    // Alias for frontend compatibility (yearName <-> yearCode)
+    public String getYearName() { return yearCode; }
+    public void setYearName(String yearName) {
+        if (yearName != null && !yearName.trim().isEmpty()) {
+            this.yearCode = yearName;
+        }
+    }
+
+    public String getTerm() { return term != null ? term : "ODD_SEMESTER"; }
+    public void setTerm(String term) {
+        this.term = (term != null && !term.trim().isEmpty()) ? term : "ODD_SEMESTER";
+    }
 
     public boolean isCurrent() { return isCurrent; }
     public void setCurrent(boolean current) { isCurrent = current; }
