@@ -34,6 +34,18 @@ public class AuthService {
     }
 
     public AuthResponse login(AuthRequest request) {
+        return performLogin(request, null);
+    }
+
+    public AuthResponse loginHod(AuthRequest request) {
+        return performLogin(request, "HOD");
+    }
+
+    public AuthResponse loginTeacher(AuthRequest request) {
+        return performLogin(request, "TEACHER");
+    }
+
+    private AuthResponse performLogin(AuthRequest request, String portalType) {
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
@@ -41,13 +53,33 @@ public class AuthService {
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
             User user = userRepository.findByUsername(request.getUsername())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
+                    .orElseThrow(() -> new RuntimeException("User not found: " + request.getUsername()));
+
+            boolean isAdminOrHod = "ROLE_SUPER_USER".equalsIgnoreCase(user.getRole()) ||
+                                   "ROLE_ADMIN".equalsIgnoreCase(user.getRole()) ||
+                                   "ROLE_HOD".equalsIgnoreCase(user.getRole());
+
+            if ("HOD".equals(portalType) && !isAdminOrHod) {
+                auditService.log("LOGIN_PORTAL_MISMATCH", "User", user.getId().toString(),
+                        "Teacher account " + user.getUsername() + " attempted login at HOD Portal", "DENIED");
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Access Denied: This portal is strictly for HOD / Academic Coordinator accounts. Please use the Teacher Login portal.");
+            }
+
+            if ("TEACHER".equals(portalType) && isAdminOrHod) {
+                auditService.log("LOGIN_PORTAL_MISMATCH", "User", user.getId().toString(),
+                        "Admin/HOD account " + user.getUsername() + " attempted login at Teacher Portal", "DENIED");
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Access Denied: You have an Administrative / HOD account. Please use the HOD / Academic Coordinator Login portal.");
+            }
 
             String token = tokenProvider.generateToken(user.getUsername(), user.getRole(), user.getId(), user.getFullName());
-            auditService.log("LOGIN_SUCCESS", "User", user.getId().toString(), "User logged in successfully: " + user.getUsername());
+            auditService.log("LOGIN_SUCCESS", "User", user.getId().toString(), "User logged in successfully: " + user.getUsername() + " via " + (portalType != null ? portalType : "STANDARD") + " portal");
 
             return new AuthResponse(token, user.getId(), user.getUsername(), user.getFullName(),
                     user.getEmail(), user.getDesignation(), user.getDepartment(), user.getRole());
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             auditService.log("LOGIN_FAILURE", "User", null, "Failed login attempt for username: " + request.getUsername(), "FAILURE");
             throw new RuntimeException("Invalid username or password");

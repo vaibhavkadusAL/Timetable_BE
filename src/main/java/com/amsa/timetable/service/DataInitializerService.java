@@ -5,6 +5,7 @@ import com.amsa.timetable.entity.*;
 import com.amsa.timetable.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,8 +26,14 @@ public class DataInitializerService implements CommandLineRunner {
     private final PeriodConfigRepository periodConfigRepository;
     private final SubjectHourAllocationRepository allocationRepository;
     private final FacultySubjectMappingRepository mappingRepository;
+    private final DepartmentRepository departmentRepository;
+    private final AcademicYearRepository academicYearRepository;
+    private final NotificationRepository notificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final TimetableGenerationService generationService;
+
+    @Value("${app.env:development}")
+    private String appEnv;
 
     public DataInitializerService(
             UserRepository userRepository,
@@ -37,6 +44,9 @@ public class DataInitializerService implements CommandLineRunner {
             PeriodConfigRepository periodConfigRepository,
             SubjectHourAllocationRepository allocationRepository,
             FacultySubjectMappingRepository mappingRepository,
+            DepartmentRepository departmentRepository,
+            AcademicYearRepository academicYearRepository,
+            NotificationRepository notificationRepository,
             PasswordEncoder passwordEncoder,
             TimetableGenerationService generationService) {
         this.userRepository = userRepository;
@@ -47,20 +57,41 @@ public class DataInitializerService implements CommandLineRunner {
         this.periodConfigRepository = periodConfigRepository;
         this.allocationRepository = allocationRepository;
         this.mappingRepository = mappingRepository;
+        this.departmentRepository = departmentRepository;
+        this.academicYearRepository = academicYearRepository;
+        this.notificationRepository = notificationRepository;
         this.passwordEncoder = passwordEncoder;
         this.generationService = generationService;
     }
 
     @Override
     public void run(String... args) {
-        log.info("Initializing AMSA Academic Timetable System Master Data...");
+        log.info("Initializing AMSA Academic Timetable System (Environment: {})...", appEnv);
 
         if (userRepository.count() > 0) {
-            log.info("Master data already initialized.");
+            log.info("Master data already exists. Skipping initialization.");
             return;
         }
 
-        // 1. Seed Users (Super User & Teaching Staff)
+        // Only seed demo credentials and dataset in development mode
+        if (!"development".equalsIgnoreCase(appEnv) && !"dev".equalsIgnoreCase(appEnv) && !"test".equalsIgnoreCase(appEnv)) {
+            log.info("Production mode active: Automated demo data seeding skipped.");
+            return;
+        }
+
+        log.info("Seeding realistic academic dataset for development...");
+
+        // 0. Seed Academic Years & Departments
+        AcademicYear ay2627 = new AcademicYear("2026-27", "ODD_SEMESTER", true, "2026-07-01", "2026-12-31");
+        AcademicYear ay2526 = new AcademicYear("2025-26", "EVEN_SEMESTER", false, "2026-01-01", "2026-06-30");
+        academicYearRepository.saveAll(List.of(ay2627, ay2526));
+
+        Department dCse = new Department("CSE", "Computer Science & Engineering", "Dr. Sanjeev Roy", "hod.cs@amsaoverseas.edu", "Academic Block A");
+        Department dIt = new Department("IT", "Information Technology", "Prof. Priya Verma", "it.dept@amsaoverseas.edu", "IT Complex");
+        Department dAi = new Department("AI&DS", "Artificial Intelligence & Data Science", "Dr. Meenakshi Iyer", "aids@amsaoverseas.edu", "Tech Hub Wing");
+        departmentRepository.saveAll(List.of(dCse, dIt, dAi));
+
+        // 1. Seed Users (HOD / Admin & Teaching Staff)
         User admin = new User("admin", passwordEncoder.encode("admin123"), "Dr. Sanjeev Roy (HOD)", "hod.cs@amsaoverseas.edu", "Head of Department & Academic Coordinator", "Computer Science & Engineering", "ROLE_SUPER_USER");
         userRepository.save(admin);
 
@@ -115,9 +146,21 @@ public class DataInitializerService implements CommandLineRunner {
 
         // 5. Seed Batches / Sections
         BatchSection bca3A = new BatchSection("BCA", 3, "A", "BCA 3rd Sem - Sec A", 45, 20, 32, savedRooms.get(0));
+        bca3A.setDepartment("Computer Science & Engineering");
+        bca3A.setAcademicYear("2026-27");
+
         BatchSection bca3B = new BatchSection("BCA", 3, "B", "BCA 3rd Sem - Sec B", 45, 20, 32, savedRooms.get(1));
+        bca3B.setDepartment("Computer Science & Engineering");
+        bca3B.setAcademicYear("2026-27");
+
         BatchSection btech5A = new BatchSection("B.Tech CSE", 5, "A", "B.Tech CSE 5th Sem - Sec A", 52, 22, 34, savedRooms.get(2));
+        btech5A.setDepartment("Computer Science & Engineering");
+        btech5A.setAcademicYear("2026-27");
+
         BatchSection mca1A = new BatchSection("MCA", 1, "A", "MCA 1st Sem - Sec A", 38, 18, 30, savedRooms.get(4));
+        mca1A.setDepartment("Computer Science & Engineering");
+        mca1A.setAcademicYear("2026-27");
+
         List<BatchSection> savedBatches = batchSectionRepository.saveAll(List.of(bca3A, bca3B, btech5A, mca1A));
 
         // 6. Seed Subjects
@@ -194,7 +237,12 @@ public class DataInitializerService implements CommandLineRunner {
         );
         mappingRepository.saveAll(mappings);
 
-        // 9. Automatically generate first conflict-free timetable
+        // 9. Notifications
+        Notification n1 = new Notification("Timetable Published", "Academic Timetable for Odd Semester (2026-27) is published and active.", "TIMETABLE", "ALL", null);
+        Notification n2 = new Notification("Welcome to AMSA Platform", "Commercial Academic Timetable Management System with Offline AI is now active.", "INFO", "ALL", null);
+        notificationRepository.saveAll(List.of(n1, n2));
+
+        // 10. Automatically generate initial conflict-free timetable
         log.info("Triggering automated timetable generation on startup...");
         GenerateRequest genReq = new GenerateRequest();
         genReq.setHonorTeacherPreferences(true);

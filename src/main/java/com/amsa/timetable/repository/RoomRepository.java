@@ -11,5 +11,6 @@ import java.util.Optional;
 
 public interface RoomRepository extends JpaRepository<Room, Long> {
     Optional<Room> findByRoomNumberIgnoreCase(String roomNumber);
+    Optional<Room> findByRoomNumber(String roomNumber);
     List<Room> findByActiveTrue();
 }

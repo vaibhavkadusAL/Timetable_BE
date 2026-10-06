@@ -59,6 +59,10 @@ public class OfflineNlpChatbotService {
      * Executes the full 9-stage offline NLP pipeline.
      */
     public ChatbotQueryResponse processQuery(String rawQuery) {
+        return processQuery(rawQuery, null, null);
+    }
+
+    public ChatbotQueryResponse processQuery(String rawQuery, String userRole, String username) {
         long startMs = System.currentTimeMillis();
 
         if (rawQuery == null || rawQuery.trim().isEmpty()) {
@@ -75,6 +79,28 @@ public class OfflineNlpChatbotService {
         // STAGE 3 & 4: Intent Classification & Entity Extraction
         Map<String, String> entities = extractEntities(corrected);
         String intent = classifyIntent(corrected, entities);
+
+        // Security check for TEACHER role:
+        if ("ROLE_TEACHER".equalsIgnoreCase(userRole) && username != null) {
+            User currentTeacher = userRepository.findByUsername(username).orElse(null);
+            if ("FACULTY_SCHEDULE".equalsIgnoreCase(intent)) {
+                String requestedFaculty = entities.get("faculty");
+                if (requestedFaculty != null && currentTeacher != null) {
+                    String cleanReq = normalizeText(requestedFaculty);
+                    String cleanCurr = normalizeText(currentTeacher.getFullName());
+                    if (!cleanCurr.contains(cleanReq) && !cleanReq.contains(cleanCurr) && !cleanReq.contains(username.toLowerCase())) {
+                        ChatbotQueryResponse denied = new ChatbotQueryResponse(rawQuery, intent, 0.95, entities,
+                                "🔒 **Access Restricted**: As a faculty member, you are authorized to query only your own personal schedule, assigned classes, and associated rooms. You cannot access private schedules of other teachers.");
+                        denied.setResponseTimeMs(System.currentTimeMillis() - startMs);
+                        return denied;
+                    }
+                } else if (currentTeacher != null) {
+                    // Auto-attach current teacher identity if not specified
+                    entities.put("faculty", currentTeacher.getFullName());
+                    entities.put("facultyId", currentTeacher.getId().toString());
+                }
+            }
+        }
 
         // STAGE 6 & 7: Query Database & Validate Confidence
         ChatbotQueryResponse response = executeDatabaseQuery(intent, entities, rawQuery);
@@ -265,7 +291,7 @@ public class OfflineNlpChatbotService {
                 entities.put("subjectId", s.getId().toString());
                 break;
             }
-            if (text.contains("dbms") || (text.contains("database") && sName.contains("database"))) {
+            if ((text.contains("dbms") || text.contains("database")) && sName.contains("database")) {
                 entities.put("subject", s.getSubjectName());
                 entities.put("subjectId", s.getId().toString());
                 break;

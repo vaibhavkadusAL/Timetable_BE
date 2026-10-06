@@ -18,8 +18,13 @@ public class ChatbotController {
     }
 
     @PostMapping("/query")
-    public ResponseEntity<ChatbotQueryResponse> query(@RequestBody ChatbotQueryRequest request) {
-        return ResponseEntity.ok(chatbotService.processQuery(request != null ? request.getQuery() : ""));
+    public ResponseEntity<ChatbotQueryResponse> query(
+            @RequestBody ChatbotQueryRequest request,
+            org.springframework.security.core.Authentication auth) {
+        String username = auth != null ? auth.getName() : null;
+        String role = (auth != null && auth.getAuthorities() != null && !auth.getAuthorities().isEmpty())
+                ? auth.getAuthorities().iterator().next().getAuthority() : null;
+        return ResponseEntity.ok(chatbotService.processQuery(request != null ? request.getQuery() : "", role, username));
     }
 
     @GetMapping("/test-suite")

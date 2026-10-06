@@ -1,5 +1,6 @@
 package com.amsa.timetable.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,6 +28,9 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @Value("${app.cors.allowed-origins:*}")
+    private String allowedOrigins;
+
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
@@ -49,22 +53,36 @@ public class SecurityConfig {
             .headers(headers -> headers.frameOptions(frameOptions -> frameOptions.disable())) // For H2 console
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Public endpoints
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers("/api/chatbot/test-suite").permitAll()
                 .requestMatchers("/api/analytics/**").permitAll()
-                // Read operations allowed for authenticated users
+
+                // Teacher Owner endpoints
+                .requestMatchers("/api/teacher/me/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+
+                // Notification endpoints
+                .requestMatchers("/api/notifications/**").authenticated()
+
+                // Admin / HOD Master Operations
+                .requestMatchers("/api/academic/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/reports/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/backup/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/master/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/faculty/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/timetable/generate").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/timetable/publish").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/timetable/reset").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/timetable/adjust").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/csv/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/audit/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+
+                // Authenticated general read
                 .requestMatchers(HttpMethod.GET, "/api/timetable/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/master/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/faculty/**").authenticated()
-                // Super User only operations
-                .requestMatchers("/api/master/**").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/timetable/generate").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/timetable/publish").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/timetable/reset").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/timetable/adjust").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/csv/**").hasAuthority("ROLE_SUPER_USER")
-                .requestMatchers("/api/audit/**").hasAuthority("ROLE_SUPER_USER")
+                .requestMatchers(HttpMethod.POST, "/api/chatbot/query").authenticated()
+
                 .anyRequest().authenticated()
             );
 
@@ -75,7 +93,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        if ("*".equals(allowedOrigins.trim())) {
+            configuration.setAllowedOriginPatterns(List.of("*"));
+        } else {
+            configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        }
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
         configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition"));

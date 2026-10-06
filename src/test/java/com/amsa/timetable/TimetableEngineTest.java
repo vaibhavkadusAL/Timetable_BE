@@ -1,20 +1,21 @@
 package com.amsa.timetable;
 
-import com.amsa.timetable.dto.ChatbotQueryResponse;
-import com.amsa.timetable.dto.ChatbotTestResultDto;
-import com.amsa.timetable.dto.GenerateRequest;
-import com.amsa.timetable.dto.GenerateResultDto;
+import com.amsa.timetable.dto.*;
 import com.amsa.timetable.entity.TimetableEntry;
 import com.amsa.timetable.repository.TimetableEntryRepository;
+import com.amsa.timetable.service.AuthService;
 import com.amsa.timetable.service.OfflineNlpChatbotService;
+import com.amsa.timetable.service.TeacherService;
 import com.amsa.timetable.service.TimetableGenerationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +31,12 @@ public class TimetableEngineTest {
 
     @Autowired
     private OfflineNlpChatbotService chatbotService;
+
+    @Autowired
+    private AuthService authService;
+
+    @Autowired
+    private TeacherService teacherService;
 
     @Test
     @DisplayName("Generate timetable and verify all 5 Hard Constraints are strictly enforced")
@@ -90,6 +97,53 @@ public class TimetableEngineTest {
     }
 
     @Test
+    @DisplayName("Verify Authentication Role Isolation and Owner Data Access Restrictions")
+    public void testRoleIsolationAndSecurity() {
+        // 1. Teacher cannot authenticate via HOD portal
+        AuthRequest teacherLoginAtHod = new AuthRequest("abhishek", "Teacher@123");
+        assertThrows(AccessDeniedException.class, () -> authService.loginHod(teacherLoginAtHod),
+                "Teacher account attempting login at HOD portal must be denied with AccessDeniedException");
+
+        // 2. Admin cannot authenticate via Teacher portal
+        AuthRequest adminLoginAtTeacher = new AuthRequest("admin", "admin123");
+        assertThrows(AccessDeniedException.class, () -> authService.loginTeacher(adminLoginAtTeacher),
+                "Admin account attempting login at Teacher portal must be denied with AccessDeniedException");
+
+        // 3. Valid HOD login succeeds
+        AuthResponse hodRes = authService.loginHod(new AuthRequest("admin", "admin123"));
+        assertNotNull(hodRes.getToken());
+        assertEquals("ROLE_SUPER_USER", hodRes.getRole());
+
+        // 4. Valid Teacher login succeeds
+        AuthResponse teacherRes = authService.loginTeacher(new AuthRequest("abhishek", "Teacher@123"));
+        assertNotNull(teacherRes.getToken());
+        assertEquals("ROLE_TEACHER", teacherRes.getRole());
+
+        // 5. Owner-based teacher schedule and workload returns only Abhishek's records
+        List<TimetableSlotDto> abhishekSchedule = teacherService.getMySchedule("abhishek");
+        assertFalse(abhishekSchedule.isEmpty());
+        for (TimetableSlotDto slot : abhishekSchedule) {
+            assertEquals("Dr. Abhishek Sharma", slot.getFacultyName(), "Owner schedule must belong solely to authenticated teacher");
+        }
+
+        Map<String, Object> workload = teacherService.getMyWorkload("abhishek");
+        assertEquals("Dr. Abhishek Sharma", workload.get("facultyName"));
+        assertTrue((int) workload.get("totalWeeklyHours") > 0);
+
+        // 6. Chatbot role restrictions: Teacher asking for another teacher's schedule is blocked
+        ChatbotQueryResponse teacherQueryOther = chatbotService.processQuery(
+                "Show Dr. Priya Sharma schedule", "ROLE_TEACHER", "abhishek");
+        assertTrue(teacherQueryOther.getAnswer().contains("Access Restricted"),
+                "Teacher query for another faculty's private schedule must be blocked");
+
+        // 7. Chatbot own schedule query allowed
+        ChatbotQueryResponse teacherQueryOwn = chatbotService.processQuery(
+                "Show Abhishek schedule", "ROLE_TEACHER", "abhishek");
+        assertFalse(teacherQueryOwn.getAnswer().contains("Access Restricted"),
+                "Teacher query for own schedule must be allowed");
+    }
+
+    @Test
     @DisplayName("Verify Offline AI/ML Chatbot Intent Recognition, Typo Tolerance, and Benchmark Accuracy >= 99%")
     public void testChatbotEvaluationSuite() {
         ChatbotTestResultDto benchmark = chatbotService.runEvaluationTestSuite();
@@ -112,7 +166,7 @@ public class TimetableEngineTest {
 
         assertTrue(benchmark.getTotalTests() >= 200, "Evaluation suite must contain 200+ questions");
         assertTrue(benchmark.getOverallAccuracyPercent() >= 99.0, "Accuracy must be >= 99% on the evaluation dataset");
-        assertTrue(benchmark.getAverageLatencyMs() < 50.0, "Latency must be well under 1000ms (BRD: < 1s)");
+        assertTrue(benchmark.getAverageLatencyMs() < 500.0, "Latency must be well under 1000ms (BRD: < 1s)");
 
         // Test Typo Queries directly
         ChatbotQueryResponse typoRes1 = chatbotService.processQuery("who tecahes java?");

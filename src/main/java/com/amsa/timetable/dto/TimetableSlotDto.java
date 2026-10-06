@@ -36,6 +36,54 @@ public class TimetableSlotDto {
 
     public TimetableSlotDto() {}
 
+    public static TimetableSlotDto fromEntity(com.amsa.timetable.entity.TimetableEntry e) {
+        if (e == null) return null;
+        TimetableSlotDto dto = new TimetableSlotDto();
+        dto.setId(e.getId());
+        dto.setDayOfWeek(e.getDayOfWeek());
+        dto.setPeriodNumber(e.getPeriodNumber());
+        dto.setStartTime(e.getStartTime());
+        dto.setEndTime(e.getEndTime());
+        dto.setDurationHours(e.getDurationHours());
+
+        if (e.getBatchSection() != null) {
+            dto.setBatchId(e.getBatchSection().getId());
+            dto.setBatchName(e.getBatchSection().getBatchName());
+            dto.setCourse(e.getBatchSection().getCourse());
+            dto.setSemester(e.getBatchSection().getSemester());
+            dto.setSection(e.getBatchSection().getSection());
+        }
+
+        if (e.getSubject() != null) {
+            dto.setSubjectId(e.getSubject().getId());
+            dto.setSubjectCode(e.getSubject().getSubjectCode());
+            dto.setSubjectName(e.getSubject().getSubjectName());
+        }
+
+        if (e.getFaculty() != null) {
+            dto.setFacultyId(e.getFaculty().getId());
+            dto.setFacultyName(e.getFaculty().getFullName());
+            dto.setFacultyDesignation(e.getFaculty().getDesignation());
+        }
+
+        if (e.getRoom() != null) {
+            dto.setRoomId(e.getRoom().getId());
+            dto.setRoomNumber(e.getRoom().getRoomNumber());
+            dto.setRoomBuilding(e.getRoom().getBuilding());
+        }
+
+        if (e.getLab() != null) {
+            dto.setLabId(e.getLab().getId());
+            dto.setLabName(e.getLab().getLabName());
+            dto.setLabBuilding(e.getLab().getBuilding());
+        }
+
+        dto.setSessionType(e.getSessionType());
+        dto.setLocked(e.isLocked());
+        dto.setTimetableVersion(e.getTimetableVersion());
+        return dto;
+    }
+
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

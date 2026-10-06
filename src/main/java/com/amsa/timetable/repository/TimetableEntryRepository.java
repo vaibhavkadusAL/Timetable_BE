@@ -14,6 +14,7 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
     List<TimetableEntry> findByBatchSectionId(Long batchId);
 
     List<TimetableEntry> findByFacultyId(Long facultyId);
+    List<TimetableEntry> findByFacultyIdAndDayOfWeek(Long facultyId, String dayOfWeek);
 
     List<TimetableEntry> findByRoomId(Long roomId);
 

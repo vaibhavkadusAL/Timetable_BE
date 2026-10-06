@@ -24,6 +24,16 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
+    @PostMapping("/login/hod")
+    public ResponseEntity<AuthResponse> loginHod(@RequestBody AuthRequest request) {
+        return ResponseEntity.ok(authService.loginHod(request));
+    }
+
+    @PostMapping("/login/teacher")
+    public ResponseEntity<AuthResponse> loginTeacher(@RequestBody AuthRequest request) {
+        return ResponseEntity.ok(authService.loginTeacher(request));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         return ResponseEntity.ok(authService.register(request));

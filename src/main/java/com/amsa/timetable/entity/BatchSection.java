@@ -30,6 +30,9 @@ public class BatchSection {
     @JoinColumn(name = "default_room_id")
     private Room defaultRoom;
 
+    private String department = "Computer Science & Engineering";
+    private String academicYear = "2026-27";
+
     public BatchSection() {}
 
     public BatchSection(String course, Integer semester, String section, String batchName, Integer studentCount, Integer minWeeklyHours, Integer maxWeeklyHours, Room defaultRoom) {
@@ -70,4 +73,10 @@ public class BatchSection {
 
     public Room getDefaultRoom() { return defaultRoom; }
     public void setDefaultRoom(Room defaultRoom) { this.defaultRoom = defaultRoom; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public String getAcademicYear() { return academicYear; }
+    public void setAcademicYear(String academicYear) { this.academicYear = academicYear; }
 }
