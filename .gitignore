@@ -1,0 +1,32 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbproject/load${HEX_ERR_LPAREN}1${HEX_ERR_RPAREN}.properties
+/nbproject/load${HEX_ERR_LPAREN}2${HEX_ERR_RPAREN}.properties
+/nbproject/load${HEX_ERR_LPAREN}3${HEX_ERR_RPAREN}.properties
+/nbproject/load${HEX_ERR_LPAREN}4${HEX_ERR_RPAREN}.properties
+/nbproject/load${HEX_ERR_LPAREN}5${HEX_ERR_RPAREN}.properties
+
+### VS Code ###
+.vscode/
