@@ -24,6 +24,8 @@ public class Department {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    public Department() {}
+
     @PrePersist
     public void onCreate() {
         if (this.createdAt == null) {

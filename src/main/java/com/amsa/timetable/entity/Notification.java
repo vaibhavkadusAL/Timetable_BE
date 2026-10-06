@@ -27,6 +27,8 @@ public class Notification {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    public Notification() {}
+
     @PrePersist
     public void onCreate() {
         if (this.createdAt == null) {

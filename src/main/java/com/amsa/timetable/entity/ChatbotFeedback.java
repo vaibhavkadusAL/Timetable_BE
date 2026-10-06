@@ -41,6 +41,8 @@ public class ChatbotFeedback {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    public ChatbotFeedback() {}
+
     @PrePersist
     public void onCreate() {
         if (this.createdAt == null) {

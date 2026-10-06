@@ -23,6 +23,8 @@ public class AcademicYear {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    public AcademicYear() {}
+
     @PrePersist
     public void onCreate() {
         if (this.createdAt == null) {

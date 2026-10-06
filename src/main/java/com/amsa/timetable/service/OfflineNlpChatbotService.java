@@ -506,7 +506,7 @@ public class OfflineNlpChatbotService {
             String fullName = normalizeText(u.getFullName());
             String[] parts = fullName.split("\\s+");
             for (String part : parts) {
-                if (part.equals("dr") || part.equals("prof") || part.equals("mr") || part.equals("mrs") || part.length() <= 3) {
+                if (part.equals("dr") || part.equals("prof") || part.equals("mr") || part.equals("mrs") || part.length() <= 3 || part.isBlank()) {
                     continue;
                 }
                 if (text.contains(part)) {
@@ -524,7 +524,7 @@ public class OfflineNlpChatbotService {
             String sCode = normalizeText(s.getSubjectCode());
 
             boolean codeMatch = sCode.length() >= 4 && (text.equals(sCode) || text.startsWith(sCode + " ") || text.endsWith(" " + sCode) || text.contains(" " + sCode + " "));
-            if (codeMatch || text.contains(sName)) {
+            if ((codeMatch || (!sName.isBlank() && sName.length() >= 3 && text.contains(sName)))) {
                 entities.put("subject", s.getSubjectName());
                 entities.put("subjectCode", s.getSubjectCode());
                 entities.put("subjectId", s.getId().toString());
@@ -582,17 +582,17 @@ public class OfflineNlpChatbotService {
         for (BatchSection b : batches) {
             String bName = normalizeText(b.getBatchName());
             String course = normalizeText(b.getCourse());
-            String sem = b.getSemester().toString();
+            String sem = b.getSemester() != null ? b.getSemester().toString() : "";
 
-            if (text.contains(bName)) {
+            if (!bName.isBlank() && bName.length() >= 3 && text.contains(bName)) {
                 entities.put("batch", b.getBatchName());
                 entities.put("batchId", b.getId().toString());
                 break;
-            } else if (text.contains(course) && (text.contains(sem) || text.contains(sem + "th") || text.contains(sem + "rd") || text.contains(sem + "st") || text.contains(sem + "nd"))) {
+            } else if (!course.isBlank() && course.length() >= 2 && text.contains(course) && !sem.isBlank() && (text.contains(sem) || text.contains(sem + "th") || text.contains(sem + "rd") || text.contains(sem + "st") || text.contains(sem + "nd"))) {
                 entities.put("batch", b.getBatchName());
                 entities.put("batchId", b.getId().toString());
                 break;
-            } else if (text.contains(course)) {
+            } else if (!course.isBlank() && course.length() >= 3 && text.contains(course)) {
                 entities.put("batch", b.getBatchName());
                 entities.put("batchId", b.getId().toString());
                 break;
@@ -602,9 +602,9 @@ public class OfflineNlpChatbotService {
         // 4. Extract Room
         List<Room> rooms = roomRepository.findAll();
         for (Room r : rooms) {
-            String num = r.getRoomNumber().toLowerCase();
+            String num = r.getRoomNumber() != null ? r.getRoomNumber().toLowerCase() : "";
             String digits = num.replaceAll("\\D+", "");
-            if (text.contains(num) || (!digits.isEmpty() && (text.contains("room " + digits) || text.contains("room" + digits) || text.contains("cr " + digits) || text.contains(" " + digits + " ") || text.endsWith(" " + digits)))) {
+            if (!num.isBlank() && (text.contains(num) || (!digits.isEmpty() && (text.contains("room " + digits) || text.contains("room" + digits) || text.contains("cr " + digits) || text.contains(" " + digits + " ") || text.endsWith(" " + digits))))) {
                 entities.put("room", r.getRoomNumber());
                 entities.put("roomId", r.getId().toString());
                 break;
@@ -614,14 +614,14 @@ public class OfflineNlpChatbotService {
         // 5. Extract Lab
         List<Lab> labs = labRepository.findAll();
         for (Lab l : labs) {
-            String lName = l.getLabName().toLowerCase();
-            if (text.contains(lName) ||
+            String lName = l.getLabName() != null ? l.getLabName().toLowerCase() : "";
+            if (!lName.isBlank() && lName.length() >= 4 && (text.contains(lName) ||
                (lName.contains("lab 1") && text.contains("lab 1")) ||
                (lName.contains("lab 2") && text.contains("lab 2")) ||
                (lName.contains("lab 3") && text.contains("lab 3")) ||
                (lName.contains("ai") && text.contains("ai lab")) ||
                (lName.contains("electronics") && text.contains("iot")) ||
-               (lName.contains("software") && text.contains("software lab"))) {
+               (lName.contains("software") && text.contains("software lab")))) {
                 entities.put("lab", l.getLabName());
                 entities.put("labId", l.getId().toString());
                 break;

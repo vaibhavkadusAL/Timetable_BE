@@ -54,6 +54,8 @@ public class TimetableEntry {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    public TimetableEntry() {}
+
     @PrePersist
     public void onCreate() {
         if (this.createdAt == null) {

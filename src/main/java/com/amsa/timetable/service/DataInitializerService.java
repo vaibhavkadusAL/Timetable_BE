@@ -29,6 +29,7 @@ public class DataInitializerService implements CommandLineRunner {
     private final DepartmentRepository departmentRepository;
     private final AcademicYearRepository academicYearRepository;
     private final NotificationRepository notificationRepository;
+    private final TimetableEntryRepository timetableEntryRepository;
     private final PasswordEncoder passwordEncoder;
     private final TimetableGenerationService generationService;
 
@@ -47,6 +48,7 @@ public class DataInitializerService implements CommandLineRunner {
             DepartmentRepository departmentRepository,
             AcademicYearRepository academicYearRepository,
             NotificationRepository notificationRepository,
+            TimetableEntryRepository timetableEntryRepository,
             PasswordEncoder passwordEncoder,
             TimetableGenerationService generationService) {
         this.userRepository = userRepository;
@@ -60,6 +62,7 @@ public class DataInitializerService implements CommandLineRunner {
         this.departmentRepository = departmentRepository;
         this.academicYearRepository = academicYearRepository;
         this.notificationRepository = notificationRepository;
+        this.timetableEntryRepository = timetableEntryRepository;
         this.passwordEncoder = passwordEncoder;
         this.generationService = generationService;
     }
@@ -68,8 +71,15 @@ public class DataInitializerService implements CommandLineRunner {
     public void run(String... args) {
         log.info("Initializing AMSA Academic Timetable System (Environment: {})...", appEnv);
 
-        if (userRepository.count() > 0) {
-            log.info("Master data already exists. Skipping initialization.");
+        if (timetableEntryRepository.count() > 0) {
+            log.info("Timetable entries already exist. Skipping initialization.");
+            return;
+        }
+
+        if (subjectRepository.count() > 0) {
+            log.info("Master data exists. Triggering automated timetable generation...");
+            generationService.generateTimetable(new GenerateRequest());
+            log.info("Automated timetable generation complete.");
             return;
         }
 
@@ -92,17 +102,20 @@ public class DataInitializerService implements CommandLineRunner {
         departmentRepository.saveAll(List.of(dCse, dIt, dAi));
 
         // 1. Seed Users (HOD / Admin & Teaching Staff)
-        User admin = new User("admin", passwordEncoder.encode("admin123"), "Dr. Sanjeev Roy (HOD)", "hod.cs@amsaoverseas.edu", "Head of Department & Academic Coordinator", "Computer Science & Engineering", "ROLE_SUPER_USER");
-        userRepository.save(admin);
+        User admin = userRepository.findByUsername("admin").orElse(null);
+        if (admin == null) {
+            admin = new User("admin", passwordEncoder.encode("admin123"), "Dr. Sanjeev Roy (HOD)", "hod.cs@amsaoverseas.edu", "Head of Department & Academic Coordinator", "Computer Science & Engineering", "ROLE_SUPER_USER");
+            userRepository.save(admin);
+        }
 
-        User f1 = new User("abhishek", passwordEncoder.encode("Teacher@123"), "Dr. Abhishek Sharma", "abhishek@amsaoverseas.edu", "Associate Professor", "Computer Science", "ROLE_TEACHER");
-        User f2 = new User("priya", passwordEncoder.encode("Teacher@123"), "Prof. Priya Verma", "priya@amsaoverseas.edu", "Assistant Professor", "Information Technology", "ROLE_TEACHER");
-        User f3 = new User("rajesh", passwordEncoder.encode("Teacher@123"), "Dr. Rajesh Kumar", "rajesh@amsaoverseas.edu", "Professor", "Computer Science", "ROLE_TEACHER");
-        User f4 = new User("sunita", passwordEncoder.encode("Teacher@123"), "Prof. Sunita Patil", "sunita@amsaoverseas.edu", "Assistant Professor", "Computer Applications", "ROLE_TEACHER");
-        User f5 = new User("vikram", passwordEncoder.encode("Teacher@123"), "Dr. Vikram Malhotra", "vikram@amsaoverseas.edu", "Associate Professor", "Computer Engineering", "ROLE_TEACHER");
-        User f6 = new User("ananya", passwordEncoder.encode("Teacher@123"), "Prof. Ananya Sen", "ananya@amsaoverseas.edu", "Assistant Professor", "Data Science", "ROLE_TEACHER");
-        User f7 = new User("rohit", passwordEncoder.encode("Teacher@123"), "Prof. Rohit Mehta", "rohit@amsaoverseas.edu", "Assistant Professor", "Software Engineering", "ROLE_TEACHER");
-        User f8 = new User("meenakshi", passwordEncoder.encode("Teacher@123"), "Dr. Meenakshi Iyer", "meenakshi@amsaoverseas.edu", "Professor", "Artificial Intelligence", "ROLE_TEACHER");
+        User f1 = userRepository.findByUsername("abhishek").orElseGet(() -> new User("abhishek", passwordEncoder.encode("Teacher@123"), "Dr. Abhishek Sharma", "abhishek@amsaoverseas.edu", "Associate Professor", "Computer Science", "ROLE_TEACHER"));
+        User f2 = userRepository.findByUsername("priya").orElseGet(() -> new User("priya", passwordEncoder.encode("Teacher@123"), "Prof. Priya Verma", "priya@amsaoverseas.edu", "Assistant Professor", "Information Technology", "ROLE_TEACHER"));
+        User f3 = userRepository.findByUsername("rajesh").orElseGet(() -> new User("rajesh", passwordEncoder.encode("Teacher@123"), "Dr. Rajesh Kumar", "rajesh@amsaoverseas.edu", "Professor", "Computer Science", "ROLE_TEACHER"));
+        User f4 = userRepository.findByUsername("sunita").orElseGet(() -> new User("sunita", passwordEncoder.encode("Teacher@123"), "Prof. Sunita Patil", "sunita@amsaoverseas.edu", "Assistant Professor", "Computer Applications", "ROLE_TEACHER"));
+        User f5 = userRepository.findByUsername("vikram").orElseGet(() -> new User("vikram", passwordEncoder.encode("Teacher@123"), "Dr. Vikram Malhotra", "vikram@amsaoverseas.edu", "Associate Professor", "Computer Engineering", "ROLE_TEACHER"));
+        User f6 = userRepository.findByUsername("ananya").orElseGet(() -> new User("ananya", passwordEncoder.encode("Teacher@123"), "Prof. Ananya Sen", "ananya@amsaoverseas.edu", "Assistant Professor", "Data Science", "ROLE_TEACHER"));
+        User f7 = userRepository.findByUsername("rohit").orElseGet(() -> new User("rohit", passwordEncoder.encode("Teacher@123"), "Prof. Rohit Mehta", "rohit@amsaoverseas.edu", "Assistant Professor", "Software Engineering", "ROLE_TEACHER"));
+        User f8 = userRepository.findByUsername("meenakshi").orElseGet(() -> new User("meenakshi", passwordEncoder.encode("Teacher@123"), "Dr. Meenakshi Iyer", "meenakshi@amsaoverseas.edu", "Professor", "Artificial Intelligence", "ROLE_TEACHER"));
 
         List<User> faculties = userRepository.saveAll(List.of(f1, f2, f3, f4, f5, f6, f7, f8));
 

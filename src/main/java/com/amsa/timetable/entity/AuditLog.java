@@ -18,6 +18,10 @@ public class AuditLog {
     private String action; // "CREATE_ROOM", "GENERATE_TIMETABLE", "MANUAL_OVERRIDE", "LOGIN_SUCCESS", "CSV_IMPORT", etc.
 
     private String entityName; // "Room", "Timetable", "Faculty", etc.
+
+    @Column(name = "entity_type")
+    private String entityType;
+
     private String entityId;
 
     @Column(nullable = false)
@@ -26,19 +30,28 @@ public class AuditLog {
     @Column(length = 2000)
     private String details; // Description or before/after snapshot
 
+    @Column(length = 2000)
+    private String description;
+
     private String status = "SUCCESS"; // "SUCCESS", "FAILURE", "WARNING"
 
     public AuditLog() {
         this.timestamp = LocalDateTime.now();
+        this.entityName = "SYSTEM";
+        this.entityType = "SYSTEM";
+        this.details = "";
+        this.description = "";
     }
 
     public AuditLog(String actor, String action, String entityName, String entityId, String details, String status) {
         this.actor = actor;
         this.action = action;
-        this.entityName = entityName;
+        this.entityName = entityName != null ? entityName : "SYSTEM";
+        this.entityType = entityName != null ? entityName : "SYSTEM";
         this.entityId = entityId;
         this.timestamp = LocalDateTime.now();
-        this.details = details;
+        this.details = details != null ? details : "";
+        this.description = details != null ? details : "";
         this.status = status;
     }
 
@@ -55,6 +68,9 @@ public class AuditLog {
     public String getEntityName() { return entityName; }
     public void setEntityName(String entityName) { this.entityName = entityName; }
 
+    public String getEntityType() { return entityType; }
+    public void setEntityType(String entityType) { this.entityType = entityType; }
+
     public String getEntityId() { return entityId; }
     public void setEntityId(String entityId) { this.entityId = entityId; }
 
@@ -63,6 +79,9 @@ public class AuditLog {
 
     public String getDetails() { return details; }
     public void setDetails(String details) { this.details = details; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

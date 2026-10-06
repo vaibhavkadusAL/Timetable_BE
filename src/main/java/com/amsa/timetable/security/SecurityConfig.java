@@ -78,10 +78,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/timetable/adjust").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
                 .requestMatchers("/api/csv/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
                 .requestMatchers("/api/audit/**").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+                .requestMatchers("/api/chatbot/training-metrics", "/api/chatbot/feedback/*/approve").hasAnyAuthority("ROLE_SUPER_USER", "ROLE_ADMIN", "ROLE_HOD")
+
+                // Chatbot query & feedback accessible to all users (authenticated & public)
+                .requestMatchers("/api/chatbot/query", "/api/chatbot/feedback").permitAll()
 
                 // Authenticated general read
                 .requestMatchers(HttpMethod.GET, "/api/timetable/**").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/chatbot/query").authenticated()
 
                 .anyRequest().authenticated()
             );
