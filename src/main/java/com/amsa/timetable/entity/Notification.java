@@ -27,7 +27,12 @@ public class Notification {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public Notification() {}
+    @PrePersist
+    public void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
 
     public Notification(String title, String message, String type, String targetRole, Long targetUserId) {
         this.title = title;

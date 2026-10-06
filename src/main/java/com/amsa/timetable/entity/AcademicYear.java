@@ -23,7 +23,12 @@ public class AcademicYear {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public AcademicYear() {}
+    @PrePersist
+    public void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
 
     public AcademicYear(String yearCode, String term, boolean isCurrent, String startDate, String endDate) {
         this.yearCode = yearCode;

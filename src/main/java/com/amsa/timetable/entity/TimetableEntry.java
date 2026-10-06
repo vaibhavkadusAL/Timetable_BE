@@ -54,7 +54,12 @@ public class TimetableEntry {
 
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public TimetableEntry() {}
+    @PrePersist
+    public void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
 
     public TimetableEntry(String dayOfWeek, String startTime, String endTime, Integer periodNumber, Integer durationHours,
                           BatchSection batchSection, Subject subject, User faculty, Room room, Lab lab,
