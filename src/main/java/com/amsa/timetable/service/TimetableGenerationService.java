@@ -161,6 +161,11 @@ public class TimetableGenerationService {
                     .filter(a -> a.getBatchSection().getId().equals(batch.getId()))
                     .collect(Collectors.toList());
 
+            if (batchAllocations.isEmpty()) {
+                // Skip batches that have no subject allocations configured yet
+                continue;
+            }
+
             int totalRequiredHours = 0;
 
             for (SubjectHourAllocation alloc : batchAllocations) {

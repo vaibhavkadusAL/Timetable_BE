@@ -33,7 +33,37 @@ public class BatchSection {
     private String department = "Computer Science & Engineering";
     private String academicYear = "2026-27";
 
-    public BatchSection() {}
+    @Column(name = "batch_size")
+    private Integer batchSize = 45;
+
+    @Column(name = "status")
+    private String status = "ACTIVE";
+
+    @Column(name = "year")
+    private Integer year = 2026;
+
+    @Column(name = "created_at")
+    private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
+
+    public BatchSection() {
+        this.createdAt = java.time.LocalDateTime.now();
+        this.status = "ACTIVE";
+        this.year = 2026;
+        this.batchSize = 45;
+    }
+
+    @PrePersist
+    @PreUpdate
+    public void onSaveOrUpdate() {
+        if (this.createdAt == null) this.createdAt = java.time.LocalDateTime.now();
+        if (this.status == null) this.status = "ACTIVE";
+        if (this.year == null) this.year = 2026;
+        if (this.batchSize == null && this.studentCount != null) this.batchSize = this.studentCount;
+        if (this.studentCount == null && this.batchSize != null) this.studentCount = this.batchSize;
+        if (this.batchName == null || this.batchName.trim().isEmpty()) {
+            this.batchName = (this.course != null ? this.course : "Batch") + " " + (this.semester != null ? this.semester : 1) + "th Sem - Sec " + (this.section != null ? this.section : "A");
+        }
+    }
 
     public BatchSection(String course, Integer semester, String section, String batchName, Integer studentCount, Integer minWeeklyHours, Integer maxWeeklyHours, Room defaultRoom) {
         this.course = course;
@@ -41,9 +71,13 @@ public class BatchSection {
         this.section = section;
         this.batchName = batchName;
         this.studentCount = studentCount;
+        this.batchSize = studentCount;
         this.minWeeklyHours = minWeeklyHours;
         this.maxWeeklyHours = maxWeeklyHours;
         this.defaultRoom = defaultRoom;
+        this.status = "ACTIVE";
+        this.year = 2026;
+        this.createdAt = java.time.LocalDateTime.now();
     }
 
     // Getters and Setters
@@ -62,8 +96,23 @@ public class BatchSection {
     public String getBatchName() { return batchName; }
     public void setBatchName(String batchName) { this.batchName = batchName; }
 
-    public Integer getStudentCount() { return studentCount; }
-    public void setStudentCount(Integer studentCount) { this.studentCount = studentCount; }
+    public Integer getStudentCount() { return studentCount != null ? studentCount : batchSize; }
+    public void setStudentCount(Integer studentCount) { 
+        this.studentCount = studentCount; 
+        this.batchSize = studentCount;
+    }
+
+    public Integer getBatchSize() { return batchSize; }
+    public void setBatchSize(Integer batchSize) { 
+        this.batchSize = batchSize; 
+        this.studentCount = batchSize;
+    }
+
+    public Integer getYear() { return year; }
+    public void setYear(Integer year) { this.year = year; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
     public Integer getMinWeeklyHours() { return minWeeklyHours; }
     public void setMinWeeklyHours(Integer minWeeklyHours) { this.minWeeklyHours = minWeeklyHours; }
@@ -79,4 +128,7 @@ public class BatchSection {
 
     public String getAcademicYear() { return academicYear; }
     public void setAcademicYear(String academicYear) { this.academicYear = academicYear; }
+
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

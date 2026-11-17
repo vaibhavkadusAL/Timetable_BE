@@ -3,7 +3,9 @@ package com.amsa.timetable.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "faculty_subject_mappings")
+@Table(name = "faculty_subject_mappings", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_faculty_sub_batch_type", columnNames = {"faculty_id", "subject_id", "batch_id", "session_type"})
+})
 public class FacultySubjectMapping {
 
     @Id
@@ -29,7 +31,22 @@ public class FacultySubjectMapping {
     private Integer preferredPeriodNumber; // e.g. 1, 2, 3, etc. or null / 0 for "ANY"
     private String preferenceNote; // e.g. "Prefers morning slots"
 
-    public FacultySubjectMapping() {}
+    @Column(name = "is_active")
+    private boolean active = true;
+
+    @Column(name = "created_at")
+    private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
+
+    public FacultySubjectMapping() {
+        this.createdAt = java.time.LocalDateTime.now();
+        this.active = true;
+    }
+
+    @PrePersist
+    @PreUpdate
+    public void onSaveOrUpdate() {
+        if (this.createdAt == null) this.createdAt = java.time.LocalDateTime.now();
+    }
 
     public FacultySubjectMapping(User faculty, Subject subject, BatchSection batchSection, String sessionType, String preferredDay, Integer preferredPeriodNumber, String preferenceNote) {
         this.faculty = faculty;
@@ -39,6 +56,8 @@ public class FacultySubjectMapping {
         this.preferredDay = preferredDay;
         this.preferredPeriodNumber = preferredPeriodNumber;
         this.preferenceNote = preferenceNote;
+        this.active = true;
+        this.createdAt = java.time.LocalDateTime.now();
     }
 
     // Getters and Setters
@@ -65,4 +84,10 @@ public class FacultySubjectMapping {
 
     public String getPreferenceNote() { return preferenceNote; }
     public void setPreferenceNote(String preferenceNote) { this.preferenceNote = preferenceNote; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

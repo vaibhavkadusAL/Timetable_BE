@@ -43,7 +43,7 @@ public class TeacherController {
         return ResponseEntity.ok(teacherService.getMyWorkload(auth.getName()));
     }
 
-    @GetMapping("/today")
+    @GetMapping({"/today", "/today-classes"})
     public ResponseEntity<Map<String, Object>> getTodayClasses(Authentication auth) {
         return ResponseEntity.ok(teacherService.getTodayClasses(auth.getName()));
     }

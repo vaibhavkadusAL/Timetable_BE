@@ -40,7 +40,7 @@ public class PublicTimetableController {
         this.timetableEntryRepository = timetableEntryRepository;
     }
 
-    @GetMapping("/academic-structure")
+    @GetMapping({"/structure", "/academic-structure"})
     public ResponseEntity<Map<String, Object>> getAcademicStructure() {
         Map<String, Object> structure = new HashMap<>();
         structure.put("academicYears", academicYearRepository.findAll());
@@ -50,14 +50,14 @@ public class PublicTimetableController {
         return ResponseEntity.ok(structure);
     }
 
-    @GetMapping("/timetable/grid")
+    @GetMapping({"/grid", "/timetable/grid"})
     public ResponseEntity<TimetableGridDto> getPublicGrid(
             @RequestParam(defaultValue = "BATCH") String scopeType,
             @RequestParam(required = false) Long scopeId) {
         return ResponseEntity.ok(queryService.getGrid(scopeType, scopeId != null ? scopeId : 1L));
     }
 
-    @GetMapping("/timetable/batch/{id}")
+    @GetMapping({"/batch/{id}", "/timetable/batch/{id}"})
     public ResponseEntity<Map<String, Object>> getBatchTimetable(@PathVariable Long id) {
         Optional<BatchSection> batchOpt = batchSectionRepository.findById(id);
         if (batchOpt.isEmpty()) {
@@ -78,7 +78,7 @@ public class PublicTimetableController {
         return ResponseEntity.ok(res);
     }
 
-    @GetMapping("/timetable/room/{roomNumber}")
+    @GetMapping({"/room/{roomNumber}", "/timetable/room/{roomNumber}"})
     public ResponseEntity<Map<String, Object>> getRoomTimetable(@PathVariable String roomNumber) {
         Optional<Room> roomOpt = roomRepository.findByRoomNumber(roomNumber);
         if (roomOpt.isEmpty()) {

@@ -11,11 +11,17 @@ public class Department {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "department_code", unique = true, nullable = false)
+    @Column(name = "department_code")
     private String departmentCode = "GEN"; // e.g. "CSE", "IT", "BCA", "ECE"
 
-    @Column(name = "department_name", nullable = false)
+    @Column(name = "code")
+    private String code = "GEN";
+
+    @Column(name = "department_name")
     private String departmentName = "General Department"; // e.g. "Computer Science & Engineering"
+
+    @Column(name = "name")
+    private String name = "General Department";
 
     private String hodName = "Department Head"; // e.g. "Dr. Sanjeev Roy"
     private String contactEmail;
@@ -37,17 +43,25 @@ public class Department {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
+        if (this.code == null || this.code.trim().isEmpty()) {
+            this.code = (this.departmentCode != null && !this.departmentCode.isBlank()) ? this.departmentCode : "GEN";
+        }
         if (this.departmentCode == null || this.departmentCode.trim().isEmpty()) {
-            this.departmentCode = "DEPT";
+            this.departmentCode = this.code;
+        }
+        if (this.name == null || this.name.trim().isEmpty()) {
+            this.name = (this.departmentName != null && !this.departmentName.isBlank()) ? this.departmentName : "Department of " + this.code;
         }
         if (this.departmentName == null || this.departmentName.trim().isEmpty()) {
-            this.departmentName = "Department of " + this.departmentCode;
+            this.departmentName = this.name;
         }
     }
 
     public Department(String departmentCode, String departmentName, String hodName, String contactEmail, String building) {
         this.departmentCode = departmentCode != null ? departmentCode : "DEPT";
+        this.code = this.departmentCode;
         this.departmentName = departmentName != null ? departmentName : "Department";
+        this.name = this.departmentName;
         this.hodName = hodName;
         this.contactEmail = contactEmail;
         this.building = building;

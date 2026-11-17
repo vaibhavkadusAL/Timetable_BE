@@ -25,7 +25,10 @@ public class AuditLog {
     private String entityId;
 
     @Column(nullable = false)
-    private LocalDateTime timestamp;
+    private LocalDateTime timestamp = LocalDateTime.now();
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     @Column(length = 2000)
     private String details; // Description or before/after snapshot
@@ -37,10 +40,17 @@ public class AuditLog {
 
     public AuditLog() {
         this.timestamp = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now();
         this.entityName = "SYSTEM";
         this.entityType = "SYSTEM";
         this.details = "";
         this.description = "";
+    }
+
+    @PrePersist
+    public void onCreate() {
+        if (this.timestamp == null) this.timestamp = LocalDateTime.now();
+        if (this.createdAt == null) this.createdAt = LocalDateTime.now();
     }
 
     public AuditLog(String actor, String action, String entityName, String entityId, String details, String status) {
@@ -50,6 +60,7 @@ public class AuditLog {
         this.entityType = entityName != null ? entityName : "SYSTEM";
         this.entityId = entityId;
         this.timestamp = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now();
         this.details = details != null ? details : "";
         this.description = details != null ? details : "";
         this.status = status;
@@ -80,8 +91,11 @@ public class AuditLog {
     public String getDetails() { return details; }
     public void setDetails(String details) { this.details = details; }
 
-    public String getDescription() { return description; }
+    public String getDescription() { return description != null ? description : details; }
     public void setDescription(String description) { this.description = description; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

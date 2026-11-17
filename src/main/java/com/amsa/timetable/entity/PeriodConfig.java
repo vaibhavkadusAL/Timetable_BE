@@ -30,7 +30,17 @@ public class PeriodConfig {
 
     private boolean isBreak = false;
 
-    public PeriodConfig() {}
+    @Column(name = "created_at")
+    private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
+
+    public PeriodConfig() {
+        this.createdAt = java.time.LocalDateTime.now();
+    }
+
+    @PrePersist
+    public void onCreate() {
+        if (this.createdAt == null) this.createdAt = java.time.LocalDateTime.now();
+    }
 
     public PeriodConfig(String dayOfWeek, Integer periodNumber, String startTime, String endTime, Integer durationHours, String slotType, boolean isBreak) {
         this.dayOfWeek = dayOfWeek;
@@ -40,6 +50,7 @@ public class PeriodConfig {
         this.durationHours = durationHours;
         this.slotType = slotType;
         this.isBreak = isBreak;
+        this.createdAt = java.time.LocalDateTime.now();
     }
 
     // Getters and Setters
@@ -66,4 +77,7 @@ public class PeriodConfig {
 
     public boolean isBreak() { return isBreak; }
     public void setBreak(boolean isBreak) { this.isBreak = isBreak; }
+
+    public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

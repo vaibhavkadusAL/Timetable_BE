@@ -43,6 +43,12 @@ public class ChatbotQueryResponse {
     public String getAnswer() { return answer; }
     public void setAnswer(String answer) { this.answer = answer; }
 
+    public String getReply() { return answer; }
+    public void setReply(String reply) { this.answer = reply; }
+
+    public String getResponse() { return answer; }
+    public void setResponse(String response) { this.answer = response; }
+
     public List<TimetableSlotDto> getMatchedSlots() { return matchedSlots; }
     public void setMatchedSlots(List<TimetableSlotDto> matchedSlots) { this.matchedSlots = matchedSlots; }
 

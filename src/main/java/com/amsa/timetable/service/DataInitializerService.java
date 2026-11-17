@@ -71,35 +71,19 @@ public class DataInitializerService implements CommandLineRunner {
     public void run(String... args) {
         log.info("Initializing AMSA Academic Timetable System (Environment: {})...", appEnv);
 
-        if (timetableEntryRepository.count() > 0) {
-            log.info("Timetable entries already exist. Skipping initialization.");
-            return;
-        }
-
-        if (subjectRepository.count() > 0) {
-            log.info("Master data exists. Triggering automated timetable generation...");
-            generationService.generateTimetable(new GenerateRequest());
-            log.info("Automated timetable generation complete.");
-            return;
-        }
-
-        // Only seed demo credentials and dataset in development mode
-        if (!"development".equalsIgnoreCase(appEnv) && !"dev".equalsIgnoreCase(appEnv) && !"test".equalsIgnoreCase(appEnv)) {
-            log.info("Production mode active: Automated demo data seeding skipped.");
-            return;
-        }
-
-        log.info("Seeding realistic academic dataset for development...");
-
         // 0. Seed Academic Years & Departments
-        AcademicYear ay2627 = new AcademicYear("2026-27", "ODD_SEMESTER", true, "2026-07-01", "2026-12-31");
-        AcademicYear ay2526 = new AcademicYear("2025-26", "EVEN_SEMESTER", false, "2026-01-01", "2026-06-30");
-        academicYearRepository.saveAll(List.of(ay2627, ay2526));
+        if (academicYearRepository.count() == 0) {
+            AcademicYear ay2627 = new AcademicYear("2026-27", "ODD_SEMESTER", true, "2026-07-01", "2026-12-31");
+            AcademicYear ay2526 = new AcademicYear("2025-26", "EVEN_SEMESTER", false, "2026-01-01", "2026-06-30");
+            academicYearRepository.saveAll(List.of(ay2627, ay2526));
+        }
 
-        Department dCse = new Department("CSE", "Computer Science & Engineering", "Dr. Sanjeev Roy", "hod.cs@amsaoverseas.edu", "Academic Block A");
-        Department dIt = new Department("IT", "Information Technology", "Prof. Priya Verma", "it.dept@amsaoverseas.edu", "IT Complex");
-        Department dAi = new Department("AI&DS", "Artificial Intelligence & Data Science", "Dr. Meenakshi Iyer", "aids@amsaoverseas.edu", "Tech Hub Wing");
-        departmentRepository.saveAll(List.of(dCse, dIt, dAi));
+        if (departmentRepository.count() == 0) {
+            Department dCse = new Department("CSE", "Computer Science & Engineering", "Dr. Sanjeev Roy", "hod.cs@amsaoverseas.edu", "Academic Block A");
+            Department dIt = new Department("IT", "Information Technology", "Prof. Priya Verma", "it.dept@amsaoverseas.edu", "IT Complex");
+            Department dAi = new Department("AI&DS", "Artificial Intelligence & Data Science", "Dr. Meenakshi Iyer", "aids@amsaoverseas.edu", "Tech Hub Wing");
+            departmentRepository.saveAll(List.of(dCse, dIt, dAi));
+        }
 
         // 1. Seed Users (HOD / Admin & Teaching Staff)
         User admin = userRepository.findByUsername("admin").orElse(null);
@@ -119,7 +103,7 @@ public class DataInitializerService implements CommandLineRunner {
 
         List<User> faculties = userRepository.saveAll(List.of(f1, f2, f3, f4, f5, f6, f7, f8));
 
-        // 2. Seed Classrooms (10 Rooms)
+        // 2. Ensure Classrooms (10 Rooms)
         List<Room> rooms = List.of(
                 new Room("Room 101", "Main Academic Block", 1, 60, "CLASSROOM"),
                 new Room("Room 102", "Main Academic Block", 1, 60, "CLASSROOM"),
@@ -132,9 +116,14 @@ public class DataInitializerService implements CommandLineRunner {
                 new Room("Room 402", "IT Complex", 4, 65, "CLASSROOM"),
                 new Room("Room 501", "Seminar Wing", 5, 120, "SEMINAR_HALL")
         );
-        List<Room> savedRooms = roomRepository.saveAll(rooms);
+        for (Room r : rooms) {
+            if (roomRepository.findByRoomNumber(r.getRoomNumber()).isEmpty()) {
+                roomRepository.save(r);
+            }
+        }
+        List<Room> savedRooms = roomRepository.findAll();
 
-        // 3. Seed Laboratories (5 Labs)
+        // 3. Ensure Laboratories (5 Labs)
         List<Lab> labs = List.of(
                 new Lab("Computer Lab 1", "Main Academic Block", 1, 55, "COMPUTER_LAB"),
                 new Lab("Computer Lab 2", "Main Academic Block", 1, 55, "COMPUTER_LAB"),
@@ -142,82 +131,123 @@ public class DataInitializerService implements CommandLineRunner {
                 new Lab("Electronics & IoT Lab", "Science Wing", 3, 45, "ELECTRONICS_LAB"),
                 new Lab("Software Engineering Lab", "Main Academic Block", 2, 50, "SOFTWARE_LAB")
         );
-        List<Lab> savedLabs = labRepository.saveAll(labs);
+        for (Lab l : labs) {
+            if (labRepository.findAll().stream().noneMatch(existing -> existing.getLabName().equalsIgnoreCase(l.getLabName()))) {
+                labRepository.save(l);
+            }
+        }
+        List<Lab> savedLabs = labRepository.findAll();
 
         // 4. Seed Period Configurations (Monday through Saturday, 6 working periods)
-        List<PeriodConfig> periods = new ArrayList<>();
-        String[] days = {"MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
-        for (String d : days) {
-            periods.add(new PeriodConfig(d, 1, "09:00", "10:00", 1, "LECTURE", false));
-            periods.add(new PeriodConfig(d, 2, "10:00", "11:00", 1, "LECTURE", false));
-            periods.add(new PeriodConfig(d, 3, "11:15", "12:15", 1, "LECTURE", false));
-            periods.add(new PeriodConfig(d, 4, "12:15", "13:15", 1, "LECTURE", false));
-            periods.add(new PeriodConfig(d, 5, "14:00", "15:00", 1, "LECTURE", false));
-            periods.add(new PeriodConfig(d, 6, "15:00", "16:00", 1, "LECTURE", false));
+        if (periodConfigRepository.count() == 0) {
+            List<PeriodConfig> periods = new ArrayList<>();
+            String[] days = {"MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
+            for (String d : days) {
+                periods.add(new PeriodConfig(d, 1, "09:00", "10:00", 1, "LECTURE", false));
+                periods.add(new PeriodConfig(d, 2, "10:00", "11:00", 1, "LECTURE", false));
+                periods.add(new PeriodConfig(d, 3, "11:15", "12:15", 1, "LECTURE", false));
+                periods.add(new PeriodConfig(d, 4, "12:15", "13:15", 1, "LECTURE", false));
+                periods.add(new PeriodConfig(d, 5, "14:00", "15:00", 1, "LECTURE", false));
+                periods.add(new PeriodConfig(d, 6, "15:00", "16:00", 1, "LECTURE", false));
+            }
+            periodConfigRepository.saveAll(periods);
         }
-        periodConfigRepository.saveAll(periods);
 
         // 5. Seed Batches / Sections
-        BatchSection bca3A = new BatchSection("BCA", 3, "A", "BCA 3rd Sem - Sec A", 45, 20, 32, savedRooms.get(0));
+        Room defRoom0 = savedRooms.size() > 0 ? savedRooms.get(0) : null;
+        Room defRoom1 = savedRooms.size() > 1 ? savedRooms.get(1) : defRoom0;
+        Room defRoom2 = savedRooms.size() > 2 ? savedRooms.get(2) : defRoom0;
+        Room defRoom4 = savedRooms.size() > 4 ? savedRooms.get(4) : defRoom0;
+
+        BatchSection bca3A = batchSectionRepository.findByBatchNameIgnoreCase("BCA 3rd Sem - Sec A")
+                .orElseGet(() -> batchSectionRepository.save(new BatchSection("BCA", 3, "A", "BCA 3rd Sem - Sec A", 45, 20, 32, defRoom0)));
         bca3A.setDepartment("Computer Science & Engineering");
         bca3A.setAcademicYear("2026-27");
+        if (bca3A.getDefaultRoom() == null && defRoom0 != null) bca3A.setDefaultRoom(defRoom0);
+        batchSectionRepository.save(bca3A);
 
-        BatchSection bca3B = new BatchSection("BCA", 3, "B", "BCA 3rd Sem - Sec B", 45, 20, 32, savedRooms.get(1));
+        BatchSection bca3B = batchSectionRepository.findByBatchNameIgnoreCase("BCA 3rd Sem - Sec B")
+                .orElseGet(() -> batchSectionRepository.save(new BatchSection("BCA", 3, "B", "BCA 3rd Sem - Sec B", 45, 20, 32, defRoom1)));
         bca3B.setDepartment("Computer Science & Engineering");
         bca3B.setAcademicYear("2026-27");
+        if (bca3B.getDefaultRoom() == null && defRoom1 != null) bca3B.setDefaultRoom(defRoom1);
+        batchSectionRepository.save(bca3B);
 
-        BatchSection btech5A = new BatchSection("B.Tech CSE", 5, "A", "B.Tech CSE 5th Sem - Sec A", 52, 22, 34, savedRooms.get(2));
+        BatchSection btech5A = batchSectionRepository.findByBatchNameIgnoreCase("B.Tech CSE 5th Sem - Sec A")
+                .orElseGet(() -> batchSectionRepository.save(new BatchSection("B.Tech CSE", 5, "A", "B.Tech CSE 5th Sem - Sec A", 52, 22, 34, defRoom2)));
         btech5A.setDepartment("Computer Science & Engineering");
         btech5A.setAcademicYear("2026-27");
+        if (btech5A.getDefaultRoom() == null && defRoom2 != null) btech5A.setDefaultRoom(defRoom2);
+        batchSectionRepository.save(btech5A);
 
-        BatchSection mca1A = new BatchSection("MCA", 1, "A", "MCA 1st Sem - Sec A", 38, 18, 30, savedRooms.get(4));
+        BatchSection mca1A = batchSectionRepository.findByBatchNameIgnoreCase("MCA 1st Sem - Sec A")
+                .orElseGet(() -> batchSectionRepository.save(new BatchSection("MCA", 1, "A", "MCA 1st Sem - Sec A", 38, 18, 30, defRoom4)));
         mca1A.setDepartment("Computer Science & Engineering");
         mca1A.setAcademicYear("2026-27");
+        if (mca1A.getDefaultRoom() == null && defRoom4 != null) mca1A.setDefaultRoom(defRoom4);
+        batchSectionRepository.save(mca1A);
 
-        List<BatchSection> savedBatches = batchSectionRepository.saveAll(List.of(bca3A, bca3B, btech5A, mca1A));
+        // Clean up or fix any legacy blank batch names in DB
+        batchSectionRepository.findAll().forEach(b -> {
+            if (b.getBatchName() == null || b.getBatchName().trim().isEmpty()) {
+                b.setBatchName(b.getCourse() + " " + b.getSemester() + "th Sem - Sec " + b.getSection());
+                if (b.getDepartment() == null) b.setDepartment("Computer Science & Engineering");
+                if (b.getAcademicYear() == null) b.setAcademicYear("2026-27");
+                batchSectionRepository.save(b);
+            }
+        });
 
         // 6. Seed Subjects
-        Subject sJava = new Subject("BCA-301", "Core Java Programming", "BCA", 3, "Computer Science", true);
-        Subject sDbms = new Subject("BCA-302", "Database Management Systems", "BCA", 3, "Computer Science", true);
-        Subject sOs = new Subject("BCA-303", "Operating Systems", "BCA", 3, "Computer Science", false);
-        Subject sWeb = new Subject("BCA-304", "Web Technologies", "BCA", 3, "Information Technology", true);
+        Subject sJava = subjectRepository.findBySubjectCodeIgnoreCase("BCA-301")
+                .orElseGet(() -> subjectRepository.save(new Subject("BCA-301", "Core Java Programming", "BCA", 3, "Computer Science", true)));
+        Subject sDbms = subjectRepository.findBySubjectCodeIgnoreCase("BCA-302")
+                .orElseGet(() -> subjectRepository.save(new Subject("BCA-302", "Database Management Systems", "BCA", 3, "Computer Science", true)));
+        Subject sOs = subjectRepository.findBySubjectCodeIgnoreCase("BCA-303")
+                .orElseGet(() -> subjectRepository.save(new Subject("BCA-303", "Operating Systems", "BCA", 3, "Computer Science", false)));
+        Subject sWeb = subjectRepository.findBySubjectCodeIgnoreCase("BCA-304")
+                .orElseGet(() -> subjectRepository.save(new Subject("BCA-304", "Web Technologies", "BCA", 3, "Information Technology", true)));
 
-        Subject sAlgo = new Subject("CS-501", "Design & Analysis of Algorithms", "B.Tech CSE", 5, "Computer Engineering", true);
-        Subject sNet = new Subject("CS-502", "Computer Networks", "B.Tech CSE", 5, "Computer Engineering", true);
-        Subject sSe = new Subject("CS-503", "Software Engineering", "B.Tech CSE", 5, "Software Engineering", false);
+        Subject sAlgo = subjectRepository.findBySubjectCodeIgnoreCase("CS-501")
+                .orElseGet(() -> subjectRepository.save(new Subject("CS-501", "Design & Analysis of Algorithms", "B.Tech CSE", 5, "Computer Engineering", true)));
+        Subject sNet = subjectRepository.findBySubjectCodeIgnoreCase("CS-502")
+                .orElseGet(() -> subjectRepository.save(new Subject("CS-502", "Computer Networks", "B.Tech CSE", 5, "Computer Engineering", true)));
+        Subject sSe = subjectRepository.findBySubjectCodeIgnoreCase("CS-503")
+                .orElseGet(() -> subjectRepository.save(new Subject("CS-503", "Software Engineering", "B.Tech CSE", 5, "Software Engineering", false)));
 
-        Subject sPyMl = new Subject("MCA-101", "Advanced Python & ML", "MCA", 1, "Data Science", true);
-        Subject sCloud = new Subject("MCA-102", "Cloud Computing & DevOps", "MCA", 1, "Computer Science", false);
-
-        List<Subject> savedSubjects = subjectRepository.saveAll(List.of(sJava, sDbms, sOs, sWeb, sAlgo, sNet, sSe, sPyMl, sCloud));
+        Subject sPyMl = subjectRepository.findBySubjectCodeIgnoreCase("MCA-101")
+                .orElseGet(() -> subjectRepository.save(new Subject("MCA-101", "Advanced Python & ML", "MCA", 1, "Data Science", true)));
+        Subject sCloud = subjectRepository.findBySubjectCodeIgnoreCase("MCA-102")
+                .orElseGet(() -> subjectRepository.save(new Subject("MCA-102", "Cloud Computing & DevOps", "MCA", 1, "Computer Science", false)));
 
         // 7. Seed Subject Hour Allocations (Weekly Lecture and Practical Hours)
-        List<SubjectHourAllocation> allocations = List.of(
-                // BCA 3A
-                new SubjectHourAllocation(sJava, bca3A, 3, 2),
-                new SubjectHourAllocation(sDbms, bca3A, 3, 2),
-                new SubjectHourAllocation(sOs, bca3A, 3, 0),
-                new SubjectHourAllocation(sWeb, bca3A, 3, 2),
+        if (allocationRepository.count() == 0) {
+            List<SubjectHourAllocation> allocations = List.of(
+                    // BCA 3A
+                    new SubjectHourAllocation(sJava, bca3A, 3, 2),
+                    new SubjectHourAllocation(sDbms, bca3A, 3, 2),
+                    new SubjectHourAllocation(sOs, bca3A, 3, 0),
+                    new SubjectHourAllocation(sWeb, bca3A, 3, 2),
 
-                // BCA 3B
-                new SubjectHourAllocation(sJava, bca3B, 3, 2),
-                new SubjectHourAllocation(sDbms, bca3B, 3, 2),
-                new SubjectHourAllocation(sOs, bca3B, 3, 0),
-                new SubjectHourAllocation(sWeb, bca3B, 3, 2),
+                    // BCA 3B
+                    new SubjectHourAllocation(sJava, bca3B, 3, 2),
+                    new SubjectHourAllocation(sDbms, bca3B, 3, 2),
+                    new SubjectHourAllocation(sOs, bca3B, 3, 0),
+                    new SubjectHourAllocation(sWeb, bca3B, 3, 2),
 
-                // B.Tech CSE 5A
-                new SubjectHourAllocation(sAlgo, btech5A, 4, 2),
-                new SubjectHourAllocation(sNet, btech5A, 3, 2),
-                new SubjectHourAllocation(sSe, btech5A, 3, 0),
+                    // B.Tech CSE 5A
+                    new SubjectHourAllocation(sAlgo, btech5A, 4, 2),
+                    new SubjectHourAllocation(sNet, btech5A, 3, 2),
+                    new SubjectHourAllocation(sSe, btech5A, 3, 0),
 
-                // MCA 1A
-                new SubjectHourAllocation(sPyMl, mca1A, 4, 2),
-                new SubjectHourAllocation(sCloud, mca1A, 3, 0)
-        );
-        allocationRepository.saveAll(allocations);
+                    // MCA 1A
+                    new SubjectHourAllocation(sPyMl, mca1A, 4, 2),
+                    new SubjectHourAllocation(sCloud, mca1A, 3, 0)
+            );
+            allocationRepository.saveAll(allocations);
+        }
 
         // 8. Seed Faculty Subject Mappings & Preferred Slots
-        List<FacultySubjectMapping> mappings = List.of(
+        List<FacultySubjectMapping> defaultMappings = List.of(
                 // BCA 3A
                 new FacultySubjectMapping(f1, sJava, bca3A, "LECTURE", "MONDAY", 1, "Prefers Monday morning"),
                 new FacultySubjectMapping(f1, sJava, bca3A, "PRACTICAL", "TUESDAY", 5, "Lab afternoon preferred"),
@@ -248,20 +278,39 @@ public class DataInitializerService implements CommandLineRunner {
                 new FacultySubjectMapping(f8, sPyMl, mca1A, "PRACTICAL", "FRIDAY", 3, null),
                 new FacultySubjectMapping(f3, sCloud, mca1A, "LECTURE", "SATURDAY", 2, null)
         );
-        mappingRepository.saveAll(mappings);
+
+        for (FacultySubjectMapping dm : defaultMappings) {
+            boolean exists = mappingRepository.findAll().stream().anyMatch(m ->
+                    m.getBatchSection() != null && m.getBatchSection().getId().equals(dm.getBatchSection().getId()) &&
+                    m.getSubject() != null && m.getSubject().getId().equals(dm.getSubject().getId()) &&
+                    m.getSessionType() != null && m.getSessionType().equalsIgnoreCase(dm.getSessionType())
+            );
+            if (!exists) {
+                mappingRepository.save(dm);
+            }
+        }
 
         // 9. Notifications
-        Notification n1 = new Notification("Timetable Published", "Academic Timetable for Odd Semester (2026-27) is published and active.", "TIMETABLE", "ALL", null);
-        Notification n2 = new Notification("Welcome to AMSA Platform", "Commercial Academic Timetable Management System with Offline AI is now active.", "INFO", "ALL", null);
-        notificationRepository.saveAll(List.of(n1, n2));
+        if (notificationRepository.count() == 0) {
+            Notification n1 = new Notification("Timetable Published", "Academic Timetable for Odd Semester (2026-27) is published and active.", "TIMETABLE", "ALL", null);
+            Notification n2 = new Notification("Welcome to AMSA Platform", "Commercial Academic Timetable Management System with Offline AI is now active.", "INFO", "ALL", null);
+            notificationRepository.saveAll(List.of(n1, n2));
+        }
 
-        // 10. Automatically generate initial conflict-free timetable
-        log.info("Triggering automated timetable generation on startup...");
-        GenerateRequest genReq = new GenerateRequest();
-        genReq.setHonorTeacherPreferences(true);
-        genReq.setBalanceDailyLoad(true);
-        genReq.setMinimizeGaps(true);
-        generationService.generateTimetable(genReq);
+        // 10. Automatically generate initial conflict-free timetable if not already generated
+        if (timetableEntryRepository.count() == 0) {
+            log.info("Triggering automated timetable generation on startup...");
+            GenerateRequest genReq = new GenerateRequest();
+            genReq.setHonorTeacherPreferences(true);
+            genReq.setBalanceDailyLoad(true);
+            genReq.setMinimizeGaps(true);
+            var res = generationService.generateTimetable(genReq);
+            if (res.isSuccess()) {
+                log.info("Automated timetable generation complete. Total sessions scheduled: {}", res.getTotalSessionsScheduled());
+            } else {
+                log.warn("Automated timetable generation notice: {}", res.getStatusMessage());
+            }
+        }
 
         log.info("Startup initialization complete. System ready!");
     }
