@@ -5,6 +5,7 @@ import com.amsa.timetable.dto.TimetableGridDto;
 import com.amsa.timetable.dto.TimetableSlotDto;
 import com.amsa.timetable.entity.*;
 import com.amsa.timetable.repository.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,13 +53,46 @@ public class TimetableQueryService {
                 .collect(Collectors.toList());
     }
 
+    public List<TimetableSlotDto> filterSlotsForPrincipal(Long batchId, Long facultyId, Long roomId, Long labId, String dayOfWeek, String username, boolean isTeacherOnly) {
+        if (isTeacherOnly) {
+            User teacher = userRepository.findByUsername(username)
+                    .orElseThrow(() -> new AccessDeniedException("Authenticated faculty profile not found."));
+            if (facultyId != null && !facultyId.equals(teacher.getId())) {
+                throw new AccessDeniedException("Faculty users cannot filter another faculty member's timetable slots.");
+            }
+            if (batchId == null && roomId == null && labId == null && facultyId == null) {
+                facultyId = teacher.getId();
+            }
+        }
+        return filterSlots(batchId, facultyId, roomId, labId, dayOfWeek);
+    }
+
     public TimetableGridDto getGrid(String scopeType, Long scopeId) {
+        return getGridForPrincipal(scopeType, scopeId, null, false);
+    }
+
+    public TimetableGridDto getGridForPrincipal(String scopeType, Long scopeId, String username, boolean isTeacherOnly) {
+        String normalizedScope = scopeType != null ? scopeType.trim().toUpperCase() : "ALL";
+        if (isTeacherOnly) {
+            User teacher = userRepository.findByUsername(username)
+                    .orElseThrow(() -> new AccessDeniedException("Authenticated faculty profile not found."));
+            if ("ALL".equals(normalizedScope)) {
+                throw new AccessDeniedException("Master timetable grid is restricted to HOD / Admin users.");
+            }
+            if ("TEACHER".equals(normalizedScope)) {
+                if (scopeId != null && !scopeId.equals(teacher.getId())) {
+                    throw new AccessDeniedException("You may only view your own faculty timetable grid.");
+                }
+                scopeId = teacher.getId();
+            }
+        }
+        Long resolvedScopeId = scopeId != null ? scopeId : 1L;
+
         TimetableGridDto gridDto = new TimetableGridDto();
-        gridDto.setScopeType(scopeType.toUpperCase());
-        gridDto.setScopeId(scopeId);
+        gridDto.setScopeType(normalizedScope);
+        gridDto.setScopeId(resolvedScopeId);
 
         List<PeriodConfig> periods = periodConfigRepository.findAllByOrderByDayOfWeekAscPeriodNumberAsc();
-        // Get unique periods by period number for column headers
         Map<Integer, PeriodConfig> distinctPeriodsMap = new LinkedHashMap<>();
         for (PeriodConfig p : periods) {
             distinctPeriodsMap.putIfAbsent(p.getPeriodNumber(), p);
@@ -69,41 +103,41 @@ public class TimetableQueryService {
         gridDto.setDays(days);
 
         List<TimetableEntry> entries;
-        if ("CLASS".equalsIgnoreCase(scopeType)) {
-            BatchSection batch = batchSectionRepository.findById(scopeId)
-                    .orElseThrow(() -> new RuntimeException("Batch not found: " + scopeId));
+        if ("CLASS".equalsIgnoreCase(normalizedScope)) {
+            BatchSection batch = batchSectionRepository.findById(resolvedScopeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Batch not found: " + resolvedScopeId));
             gridDto.setScopeName(batch.getBatchName());
             gridDto.setScopeSubtitle(batch.getCourse() + " | Semester " + batch.getSemester() + " | Section " + batch.getSection());
-            entries = timetableEntryRepository.findByBatchSectionId(scopeId);
-        } else if ("TEACHER".equalsIgnoreCase(scopeType)) {
-            User faculty = userRepository.findById(scopeId)
-                    .orElseThrow(() -> new RuntimeException("Faculty not found: " + scopeId));
+            entries = timetableEntryRepository.findByBatchSectionId(resolvedScopeId);
+        } else if ("TEACHER".equalsIgnoreCase(normalizedScope)) {
+            User faculty = userRepository.findById(resolvedScopeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Faculty not found: " + resolvedScopeId));
             gridDto.setScopeName(faculty.getFullName());
             gridDto.setScopeSubtitle(faculty.getDesignation() + " - " + faculty.getDepartment());
-            entries = timetableEntryRepository.findByFacultyId(scopeId);
-        } else if ("ROOM".equalsIgnoreCase(scopeType)) {
-            Room room = roomRepository.findById(scopeId)
-                    .orElseThrow(() -> new RuntimeException("Room not found: " + scopeId));
+            entries = timetableEntryRepository.findByFacultyId(resolvedScopeId);
+        } else if ("ROOM".equalsIgnoreCase(normalizedScope)) {
+            Room room = roomRepository.findById(resolvedScopeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Room not found: " + resolvedScopeId));
             gridDto.setScopeName("Room " + room.getRoomNumber());
             gridDto.setScopeSubtitle(room.getBuilding() + " (Capacity: " + room.getCapacity() + ")");
-            entries = timetableEntryRepository.findByRoomId(scopeId);
-        } else if ("LAB".equalsIgnoreCase(scopeType)) {
-            Lab lab = labRepository.findById(scopeId)
-                    .orElseThrow(() -> new RuntimeException("Lab not found: " + scopeId));
+            entries = timetableEntryRepository.findByRoomId(resolvedScopeId);
+        } else if ("LAB".equalsIgnoreCase(normalizedScope)) {
+            Lab lab = labRepository.findById(resolvedScopeId)
+                    .orElseThrow(() -> new IllegalArgumentException("Lab not found: " + resolvedScopeId));
             gridDto.setScopeName(lab.getLabName());
             gridDto.setScopeSubtitle(lab.getBuilding() + " (Capacity: " + lab.getCapacity() + ")");
-            entries = timetableEntryRepository.findByLabId(scopeId);
-        } else {
-            // ALL / MASTER GRID
+            entries = timetableEntryRepository.findByLabId(resolvedScopeId);
+        } else if ("ALL".equalsIgnoreCase(normalizedScope)) {
             gridDto.setScopeName("Master Timetable Matrix");
             gridDto.setScopeSubtitle("All Classes, Rooms, Labs, and Faculty");
             entries = timetableEntryRepository.findAll();
+        } else {
+            throw new IllegalArgumentException("Unsupported timetable scopeType: " + normalizedScope);
         }
 
         List<TimetableSlotDto> slotDtos = entries.stream().map(this::mapToDto).collect(Collectors.toList());
         gridDto.setAllSlots(slotDtos);
 
-        // Group by "DAY_PERIODNUMBER"
         Map<String, List<TimetableSlotDto>> cellMap = new HashMap<>();
         for (TimetableSlotDto slot : slotDtos) {
             String key = slot.getDayOfWeek().toUpperCase() + "_" + slot.getPeriodNumber();
@@ -117,7 +151,7 @@ public class TimetableQueryService {
     @Transactional
     public TimetableSlotDto adjustSlot(ManualAdjustmentRequest request) {
         TimetableEntry entry = timetableEntryRepository.findById(request.getEntryId())
-                .orElseThrow(() -> new RuntimeException("Timetable entry not found: " + request.getEntryId()));
+                .orElseThrow(() -> new IllegalArgumentException("Timetable entry not found: " + request.getEntryId()));
 
         String targetDay = request.getTargetDay().toUpperCase();
         Integer targetPeriod = request.getTargetPeriodNumber();
@@ -128,32 +162,29 @@ public class TimetableQueryService {
         for (TimetableEntry existing : conflictingEntries) {
             if (existing.getId().equals(entry.getId())) continue;
 
-            // Batch clash check
             if (existing.getBatchSection().getId().equals(entry.getBatchSection().getId())) {
                 if (!request.isForceOverride()) {
-                    throw new RuntimeException("Conflict: Batch " + entry.getBatchSection().getBatchName() +
+                    throw new IllegalArgumentException("Conflict: Batch " + entry.getBatchSection().getBatchName() +
                             " already has a session (" + existing.getSubject().getSubjectName() + ") on " + targetDay + " Period " + targetPeriod);
                 }
             }
 
-            // Faculty clash check
             if (existing.getFaculty().getId().equals(entry.getFaculty().getId())) {
                 if (!request.isForceOverride()) {
-                    throw new RuntimeException("Conflict: Faculty " + entry.getFaculty().getFullName() +
+                    throw new IllegalArgumentException("Conflict: Faculty " + entry.getFaculty().getFullName() +
                             " is already scheduled for " + existing.getBatchSection().getBatchName() + " on " + targetDay + " Period " + targetPeriod);
                 }
             }
 
-            // Room / Lab clash check
             if (entry.getRoom() != null && existing.getRoom() != null && existing.getRoom().getId().equals(entry.getRoom().getId())) {
                 if (!request.isForceOverride()) {
-                    throw new RuntimeException("Conflict: Room " + entry.getRoom().getRoomNumber() +
+                    throw new IllegalArgumentException("Conflict: Room " + entry.getRoom().getRoomNumber() +
                             " is occupied by " + existing.getBatchSection().getBatchName() + " on " + targetDay + " Period " + targetPeriod);
                 }
             }
             if (entry.getLab() != null && existing.getLab() != null && existing.getLab().getId().equals(entry.getLab().getId())) {
                 if (!request.isForceOverride()) {
-                    throw new RuntimeException("Conflict: Lab " + entry.getLab().getLabName() +
+                    throw new IllegalArgumentException("Conflict: Lab " + entry.getLab().getLabName() +
                             " is occupied by " + existing.getBatchSection().getBatchName() + " on " + targetDay + " Period " + targetPeriod);
                 }
             }

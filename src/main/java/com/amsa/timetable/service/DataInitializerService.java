@@ -3,6 +3,7 @@ package com.amsa.timetable.service;
 import com.amsa.timetable.dto.GenerateRequest;
 import com.amsa.timetable.entity.*;
 import com.amsa.timetable.repository.*;
+import com.amsa.timetable.security.PasswordPolicyValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,8 +34,25 @@ public class DataInitializerService implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final TimetableGenerationService generationService;
 
-    @Value("${app.env:development}")
+    @Value("${app.env:production}")
     private String appEnv;
+
+    @Value("${app.seed.academic-data:false}")
+    private boolean seedAcademicData;
+
+    @Value("${app.bootstrap.admin-username:}")
+    private String bootstrapAdminUsername;
+
+    @Value("${app.bootstrap.admin-password:}")
+    private String bootstrapAdminPassword;
+
+    @Value("${app.bootstrap.faculty-password:}")
+    private String bootstrapFacultyPassword;
+
+    @Value("${app.bootstrap.rotate-passwords:false}")
+    private boolean rotateBootstrapPasswords;
+
+    private final PasswordPolicyValidator passwordPolicyValidator;
 
     public DataInitializerService(
             UserRepository userRepository,
@@ -50,7 +68,8 @@ public class DataInitializerService implements CommandLineRunner {
             NotificationRepository notificationRepository,
             TimetableEntryRepository timetableEntryRepository,
             PasswordEncoder passwordEncoder,
-            TimetableGenerationService generationService) {
+            TimetableGenerationService generationService,
+            PasswordPolicyValidator passwordPolicyValidator) {
         this.userRepository = userRepository;
         this.roomRepository = roomRepository;
         this.labRepository = labRepository;
@@ -65,43 +84,65 @@ public class DataInitializerService implements CommandLineRunner {
         this.timetableEntryRepository = timetableEntryRepository;
         this.passwordEncoder = passwordEncoder;
         this.generationService = generationService;
+        this.passwordPolicyValidator = passwordPolicyValidator;
     }
 
     @Override
     public void run(String... args) {
         log.info("Initializing AMSA Academic Timetable System (Environment: {})...", appEnv);
 
+        boolean bootstrapUsersProvided = (bootstrapAdminUsername != null && !bootstrapAdminUsername.isBlank()
+                && bootstrapAdminPassword != null && !bootstrapAdminPassword.isBlank());
+
+        if (!seedAcademicData && !bootstrapUsersProvided) {
+            log.info("Startup bootstrap seeding disabled; preserving existing database state.");
+            return;
+        }
+
         // 0. Seed Academic Years & Departments
-        if (academicYearRepository.count() == 0) {
+        if (seedAcademicData && academicYearRepository.count() == 0) {
             AcademicYear ay2627 = new AcademicYear("2026-27", "ODD_SEMESTER", true, "2026-07-01", "2026-12-31");
             AcademicYear ay2526 = new AcademicYear("2025-26", "EVEN_SEMESTER", false, "2026-01-01", "2026-06-30");
             academicYearRepository.saveAll(List.of(ay2627, ay2526));
         }
 
-        if (departmentRepository.count() == 0) {
+        if (seedAcademicData && departmentRepository.count() == 0) {
             Department dCse = new Department("CSE", "Computer Science & Engineering", "Dr. Sanjeev Roy", "hod.cs@amsaoverseas.edu", "Academic Block A");
             Department dIt = new Department("IT", "Information Technology", "Prof. Priya Verma", "it.dept@amsaoverseas.edu", "IT Complex");
             Department dAi = new Department("AI&DS", "Artificial Intelligence & Data Science", "Dr. Meenakshi Iyer", "aids@amsaoverseas.edu", "Tech Hub Wing");
             departmentRepository.saveAll(List.of(dCse, dIt, dAi));
         }
 
-        // 1. Seed Users (HOD / Admin & Teaching Staff)
-        User admin = userRepository.findByUsername("admin").orElse(null);
-        if (admin == null) {
-            admin = new User("admin", passwordEncoder.encode("admin123"), "Dr. Sanjeev Roy (HOD)", "hod.cs@amsaoverseas.edu", "Head of Department & Academic Coordinator", "Computer Science & Engineering", "ROLE_SUPER_USER");
-            userRepository.save(admin);
+        // 1. Bootstrap / Rotate Admin & Faculty Users ONLY from explicit configured environment variables
+        if (bootstrapUsersProvided) {
+            String cleanAdmin = bootstrapAdminUsername.trim();
+            passwordPolicyValidator.validateOrThrow(bootstrapAdminPassword, cleanAdmin);
+            User admin = userRepository.findByUsername(cleanAdmin).orElse(null);
+            if (admin == null) {
+                admin = new User(cleanAdmin, passwordEncoder.encode(bootstrapAdminPassword),
+                        "Dr. Sanjeev Roy (HOD)", "hod.cs@amsaoverseas.edu",
+                        "Head of Department & Academic Coordinator", "Computer Science & Engineering", "ROLE_SUPER_USER");
+                userRepository.save(admin);
+                log.info("Bootstrapped administrative user [username={}]", cleanAdmin);
+            } else if (rotateBootstrapPasswords) {
+                admin.setPassword(passwordEncoder.encode(bootstrapAdminPassword));
+                userRepository.save(admin);
+                log.info("Rotated password for administrative user [username={}]", cleanAdmin);
+            }
         }
 
-        User f1 = userRepository.findByUsername("abhishek").orElseGet(() -> new User("abhishek", passwordEncoder.encode("Teacher@123"), "Dr. Abhishek Sharma", "abhishek@amsaoverseas.edu", "Associate Professor", "Computer Science", "ROLE_TEACHER"));
-        User f2 = userRepository.findByUsername("priya").orElseGet(() -> new User("priya", passwordEncoder.encode("Teacher@123"), "Prof. Priya Verma", "priya@amsaoverseas.edu", "Assistant Professor", "Information Technology", "ROLE_TEACHER"));
-        User f3 = userRepository.findByUsername("rajesh").orElseGet(() -> new User("rajesh", passwordEncoder.encode("Teacher@123"), "Dr. Rajesh Kumar", "rajesh@amsaoverseas.edu", "Professor", "Computer Science", "ROLE_TEACHER"));
-        User f4 = userRepository.findByUsername("sunita").orElseGet(() -> new User("sunita", passwordEncoder.encode("Teacher@123"), "Prof. Sunita Patil", "sunita@amsaoverseas.edu", "Assistant Professor", "Computer Applications", "ROLE_TEACHER"));
-        User f5 = userRepository.findByUsername("vikram").orElseGet(() -> new User("vikram", passwordEncoder.encode("Teacher@123"), "Dr. Vikram Malhotra", "vikram@amsaoverseas.edu", "Associate Professor", "Computer Engineering", "ROLE_TEACHER"));
-        User f6 = userRepository.findByUsername("ananya").orElseGet(() -> new User("ananya", passwordEncoder.encode("Teacher@123"), "Prof. Ananya Sen", "ananya@amsaoverseas.edu", "Assistant Professor", "Data Science", "ROLE_TEACHER"));
-        User f7 = userRepository.findByUsername("rohit").orElseGet(() -> new User("rohit", passwordEncoder.encode("Teacher@123"), "Prof. Rohit Mehta", "rohit@amsaoverseas.edu", "Assistant Professor", "Software Engineering", "ROLE_TEACHER"));
-        User f8 = userRepository.findByUsername("meenakshi").orElseGet(() -> new User("meenakshi", passwordEncoder.encode("Teacher@123"), "Dr. Meenakshi Iyer", "meenakshi@amsaoverseas.edu", "Professor", "Artificial Intelligence", "ROLE_TEACHER"));
+        User f1 = findOrSeedTeacher("abhishek", "Dr. Abhishek Sharma", "abhishek@amsaoverseas.edu", "Associate Professor", "Computer Science");
+        User f2 = findOrSeedTeacher("priya", "Prof. Priya Verma", "priya@amsaoverseas.edu", "Assistant Professor", "Information Technology");
+        User f3 = findOrSeedTeacher("rajesh", "Dr. Rajesh Kumar", "rajesh@amsaoverseas.edu", "Professor", "Computer Science");
+        User f4 = findOrSeedTeacher("sunita", "Prof. Sunita Patil", "sunita@amsaoverseas.edu", "Assistant Professor", "Computer Applications");
+        User f5 = findOrSeedTeacher("vikram", "Dr. Vikram Malhotra", "vikram@amsaoverseas.edu", "Associate Professor", "Computer Engineering");
+        User f6 = findOrSeedTeacher("ananya", "Prof. Ananya Sen", "ananya@amsaoverseas.edu", "Assistant Professor", "Data Science");
+        User f7 = findOrSeedTeacher("rohit", "Prof. Rohit Mehta", "rohit@amsaoverseas.edu", "Assistant Professor", "Software Engineering");
+        User f8 = findOrSeedTeacher("meenakshi", "Dr. Meenakshi Iyer", "meenakshi@amsaoverseas.edu", "Professor", "Artificial Intelligence");
 
-        List<User> faculties = userRepository.saveAll(List.of(f1, f2, f3, f4, f5, f6, f7, f8));
+        if (!seedAcademicData) {
+            return;
+        }
 
         // 2. Ensure Classrooms (10 Rooms)
         List<Room> rooms = List.of(
@@ -246,8 +287,9 @@ public class DataInitializerService implements CommandLineRunner {
             allocationRepository.saveAll(allocations);
         }
 
-        // 8. Seed Faculty Subject Mappings & Preferred Slots
-        List<FacultySubjectMapping> defaultMappings = List.of(
+        if (f1 != null && f2 != null && f3 != null && f4 != null && f5 != null && f6 != null && f7 != null && f8 != null) {
+            // 8. Seed Faculty Subject Mappings & Preferred Slots
+            List<FacultySubjectMapping> defaultMappings = List.of(
                 // BCA 3A
                 new FacultySubjectMapping(f1, sJava, bca3A, "LECTURE", "MONDAY", 1, "Prefers Monday morning"),
                 new FacultySubjectMapping(f1, sJava, bca3A, "PRACTICAL", "TUESDAY", 5, "Lab afternoon preferred"),
@@ -279,14 +321,15 @@ public class DataInitializerService implements CommandLineRunner {
                 new FacultySubjectMapping(f3, sCloud, mca1A, "LECTURE", "SATURDAY", 2, null)
         );
 
-        for (FacultySubjectMapping dm : defaultMappings) {
-            boolean exists = mappingRepository.findAll().stream().anyMatch(m ->
-                    m.getBatchSection() != null && m.getBatchSection().getId().equals(dm.getBatchSection().getId()) &&
-                    m.getSubject() != null && m.getSubject().getId().equals(dm.getSubject().getId()) &&
-                    m.getSessionType() != null && m.getSessionType().equalsIgnoreCase(dm.getSessionType())
-            );
-            if (!exists) {
-                mappingRepository.save(dm);
+            for (FacultySubjectMapping dm : defaultMappings) {
+                boolean exists = mappingRepository.findAll().stream().anyMatch(m ->
+                        m.getBatchSection() != null && m.getBatchSection().getId().equals(dm.getBatchSection().getId()) &&
+                        m.getSubject() != null && m.getSubject().getId().equals(dm.getSubject().getId()) &&
+                        m.getSessionType() != null && m.getSessionType().equalsIgnoreCase(dm.getSessionType())
+                );
+                if (!exists) {
+                    mappingRepository.save(dm);
+                }
             }
         }
 
@@ -313,5 +356,25 @@ public class DataInitializerService implements CommandLineRunner {
         }
 
         log.info("Startup initialization complete. System ready!");
+    }
+
+    private User findOrSeedTeacher(String username, String fullName, String email, String designation, String department) {
+        User existing = userRepository.findByUsername(username).orElse(null);
+        boolean hasBootstrapPass = bootstrapFacultyPassword != null && !bootstrapFacultyPassword.isBlank();
+        if (existing != null) {
+            if (rotateBootstrapPasswords && hasBootstrapPass) {
+                passwordPolicyValidator.validateOrThrow(bootstrapFacultyPassword, username);
+                existing.setPassword(passwordEncoder.encode(bootstrapFacultyPassword));
+                return userRepository.save(existing);
+            }
+            return existing;
+        }
+        if (!hasBootstrapPass) {
+            return null;
+        }
+        passwordPolicyValidator.validateOrThrow(bootstrapFacultyPassword, username);
+        User created = new User(username, passwordEncoder.encode(bootstrapFacultyPassword),
+                fullName, email, designation, department, "ROLE_TEACHER");
+        return userRepository.save(created);
     }
 }

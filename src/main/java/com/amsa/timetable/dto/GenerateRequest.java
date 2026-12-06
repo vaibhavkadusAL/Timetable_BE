@@ -1,12 +1,15 @@
 package com.amsa.timetable.dto;
 
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public class GenerateRequest {
     private boolean honorTeacherPreferences = true;
     private boolean balanceDailyLoad = true;
     private boolean minimizeGaps = true;
-    private List<Long> batchIds; // optional filter for specific batches
+
+    @Size(max = 200, message = "Too many batch filters supplied")
+    private List<Long> batchIds;
 
     public GenerateRequest() {}
 

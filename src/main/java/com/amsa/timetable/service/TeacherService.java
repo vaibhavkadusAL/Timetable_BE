@@ -98,6 +98,26 @@ public class TeacherService {
     }
 
     @Transactional
+    public List<FacultySubjectMapping> updateMyPreferenceItems(String username, List<com.amsa.timetable.dto.TeacherPreferenceRequest.PreferenceItem> updatedMappings) {
+        User teacher = getAuthenticatedTeacher(username);
+        List<FacultySubjectMapping> existing = mappingRepository.findByFacultyId(teacher.getId());
+        Map<Long, FacultySubjectMapping> existingMap = existing.stream().collect(Collectors.toMap(FacultySubjectMapping::getId, m -> m));
+
+        for (com.amsa.timetable.dto.TeacherPreferenceRequest.PreferenceItem update : updatedMappings) {
+            if (update.getId() != null && existingMap.containsKey(update.getId())) {
+                FacultySubjectMapping m = existingMap.get(update.getId());
+                if (update.getPreferredDay() != null) m.setPreferredDay(update.getPreferredDay());
+                if (update.getPreferredPeriodNumber() != null) m.setPreferredPeriodNumber(update.getPreferredPeriodNumber());
+                if (update.getPreferenceNote() != null) m.setPreferenceNote(sanitizeNote(update.getPreferenceNote()));
+                mappingRepository.save(m);
+            }
+        }
+        auditService.log("UPDATE_TEACHER_PREFERENCES", "FacultySubjectMapping", teacher.getId().toString(),
+                "Teacher " + teacher.getUsername() + " updated slot preferences");
+        return mappingRepository.findByFacultyId(teacher.getId());
+    }
+
+    @Transactional
     public List<FacultySubjectMapping> updateMyPreferences(String username, List<FacultySubjectMapping> updatedMappings) {
         User teacher = getAuthenticatedTeacher(username);
         List<FacultySubjectMapping> existing = mappingRepository.findByFacultyId(teacher.getId());
@@ -108,7 +128,7 @@ public class TeacherService {
                 FacultySubjectMapping m = existingMap.get(update.getId());
                 if (update.getPreferredDay() != null) m.setPreferredDay(update.getPreferredDay());
                 if (update.getPreferredPeriodNumber() != null) m.setPreferredPeriodNumber(update.getPreferredPeriodNumber());
-                if (update.getPreferenceNote() != null) m.setPreferenceNote(update.getPreferenceNote());
+                if (update.getPreferenceNote() != null) m.setPreferenceNote(sanitizeNote(update.getPreferenceNote()));
                 mappingRepository.save(m);
             }
         }
@@ -122,13 +142,18 @@ public class TeacherService {
         User teacher = getAuthenticatedTeacher(username);
         List<FacultySubjectMapping> existing = mappingRepository.findByFacultyId(teacher.getId());
         for (FacultySubjectMapping m : existing) {
-            if (preferredDay != null) m.setPreferredDay(preferredDay);
+            if (preferredDay != null && !preferredDay.isBlank()) m.setPreferredDay(preferredDay);
             if (preferredPeriodNumber != null) m.setPreferredPeriodNumber(preferredPeriodNumber);
-            if (preferenceNote != null) m.setPreferenceNote(preferenceNote);
+            if (preferenceNote != null) m.setPreferenceNote(sanitizeNote(preferenceNote));
         }
         mappingRepository.saveAll(existing);
         auditService.log("UPDATE_TEACHER_PREFERENCES", "FacultySubjectMapping", teacher.getId().toString(),
                 "Teacher " + teacher.getUsername() + " updated slot preferences");
         return mappingRepository.findByFacultyId(teacher.getId());
+    }
+
+    private String sanitizeNote(String note) {
+        if (note == null) return null;
+        return note.replaceAll("[\\r\\n\\u0000-\\u001F\\u007F<>]", " ").trim();
     }
 }

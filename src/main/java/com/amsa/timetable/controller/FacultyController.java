@@ -1,16 +1,21 @@
 package com.amsa.timetable.controller;
 
+import com.amsa.timetable.dto.CreateFacultyRequest;
+import com.amsa.timetable.dto.FacultyMappingRequest;
+import com.amsa.timetable.dto.UserProfileDto;
 import com.amsa.timetable.entity.FacultySubjectMapping;
-import com.amsa.timetable.entity.User;
 import com.amsa.timetable.service.FacultyService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/faculty")
+@PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
 public class FacultyController {
 
     private final FacultyService facultyService;
@@ -20,34 +25,31 @@ public class FacultyController {
     }
 
     @GetMapping
-    public ResponseEntity<List<User>> getAllFaculty() {
+    public ResponseEntity<List<UserProfileDto>> getAllFaculty() {
         return ResponseEntity.ok(facultyService.getAllFaculty());
     }
 
     @GetMapping("/teaching")
-    public ResponseEntity<List<User>> getTeachingFaculty() {
+    public ResponseEntity<List<UserProfileDto>> getTeachingFaculty() {
         return ResponseEntity.ok(facultyService.getTeachingFaculty());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getFacultyById(@PathVariable Long id) {
+    public ResponseEntity<UserProfileDto> getFacultyById(@PathVariable Long id) {
         return ResponseEntity.ok(facultyService.getFacultyById(id));
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_SUPER_USER')")
-    public ResponseEntity<User> createFaculty(@RequestBody User user) {
-        return ResponseEntity.ok(facultyService.createFacultyUser(user));
+    public ResponseEntity<UserProfileDto> createFaculty(@Valid @RequestBody CreateFacultyRequest request) {
+        return ResponseEntity.ok(facultyService.createFacultyUser(request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_SUPER_USER')")
-    public ResponseEntity<Void> deleteFaculty(@PathVariable Long id) {
-        facultyService.deleteFaculty(id);
+    public ResponseEntity<Void> deleteFaculty(@PathVariable Long id, Authentication auth) {
+        facultyService.deleteFaculty(id, auth != null ? auth.getName() : null);
         return ResponseEntity.noContent().build();
     }
 
-    // --- Mappings & Preferred Slots ---
     @GetMapping("/mappings")
     public ResponseEntity<List<FacultySubjectMapping>> getAllMappings() {
         return ResponseEntity.ok(facultyService.getAllMappings());
@@ -61,12 +63,12 @@ public class FacultyController {
     @PostMapping("/{id}/subjects/bulk")
     public ResponseEntity<List<FacultySubjectMapping>> saveAllMappingsForFaculty(
             @PathVariable Long id,
-            @RequestBody List<FacultySubjectMapping> mappings) {
+            @Valid @RequestBody List<@Valid FacultyMappingRequest> mappings) {
         return ResponseEntity.ok(facultyService.saveAllMappingsForFaculty(id, mappings));
     }
 
     @PostMapping("/mapping")
-    public ResponseEntity<FacultySubjectMapping> saveMapping(@RequestBody FacultySubjectMapping mapping) {
+    public ResponseEntity<FacultySubjectMapping> saveMapping(@Valid @RequestBody FacultyMappingRequest mapping) {
         return ResponseEntity.ok(facultyService.saveMapping(mapping));
     }
 

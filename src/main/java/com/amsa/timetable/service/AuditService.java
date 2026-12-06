@@ -25,8 +25,20 @@ public class AuditService {
             actor = auth.getName();
         }
 
-        AuditLog log = new AuditLog(actor, action, entityName, entityId, details, status != null ? status : "SUCCESS");
+        String safeAction = sanitize(action, 100);
+        String safeEntity = sanitize(entityName, 100);
+        String safeId = sanitize(entityId, 100);
+        String safeDetails = sanitize(details, 500);
+        String safeStatus = sanitize(status != null ? status : "SUCCESS", 40);
+
+        AuditLog log = new AuditLog(actor, safeAction, safeEntity, safeId, safeDetails, safeStatus);
         auditLogRepository.save(log);
+    }
+
+    private static String sanitize(String input, int maxLen) {
+        if (input == null) return null;
+        String cleaned = input.replaceAll("[\\r\\n\\t\\p{Cntrl}]", " ").trim();
+        return cleaned.length() > maxLen ? cleaned.substring(0, maxLen) : cleaned;
     }
 
     public void log(String action, String entityName, String entityId, String details) {

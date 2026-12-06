@@ -100,22 +100,22 @@ public class TimetableEngineTest {
     @DisplayName("Verify Authentication Role Isolation and Owner Data Access Restrictions")
     public void testRoleIsolationAndSecurity() {
         // 1. Teacher cannot authenticate via HOD portal
-        AuthRequest teacherLoginAtHod = new AuthRequest("abhishek", "Teacher@123");
+        AuthRequest teacherLoginAtHod = new AuthRequest("abhishek", "TestFac!987Strong");
         assertThrows(AccessDeniedException.class, () -> authService.loginHod(teacherLoginAtHod),
                 "Teacher account attempting login at HOD portal must be denied with AccessDeniedException");
 
         // 2. Admin cannot authenticate via Teacher portal
-        AuthRequest adminLoginAtTeacher = new AuthRequest("admin", "admin123");
+        AuthRequest adminLoginAtTeacher = new AuthRequest("admin", "TestHod!987Strong");
         assertThrows(AccessDeniedException.class, () -> authService.loginTeacher(adminLoginAtTeacher),
                 "Admin account attempting login at Teacher portal must be denied with AccessDeniedException");
 
         // 3. Valid HOD login succeeds
-        AuthResponse hodRes = authService.loginHod(new AuthRequest("admin", "admin123"));
+        AuthResponse hodRes = authService.loginHod(new AuthRequest("admin", "TestHod!987Strong"));
         assertNotNull(hodRes.getToken());
         assertEquals("ROLE_SUPER_USER", hodRes.getRole());
 
         // 4. Valid Teacher login succeeds
-        AuthResponse teacherRes = authService.loginTeacher(new AuthRequest("abhishek", "Teacher@123"));
+        AuthResponse teacherRes = authService.loginTeacher(new AuthRequest("abhishek", "TestFac!987Strong"));
         assertNotNull(teacherRes.getToken());
         assertEquals("ROLE_TEACHER", teacherRes.getRole());
 

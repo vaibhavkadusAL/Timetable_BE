@@ -1,12 +1,25 @@
 package com.amsa.timetable.dto;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
+
 public class UserProfileDto {
     private Long id;
     private String username;
+
+    @Size(min = 2, max = 100, message = "Full name must be between 2 and 100 characters")
     private String fullName;
+
+    @Email(message = "Invalid email address")
+    @Size(max = 120, message = "Email must not exceed 120 characters")
     private String email;
+
+    @Size(max = 80, message = "Designation must not exceed 80 characters")
     private String designation;
+
+    @Size(max = 80, message = "Department must not exceed 80 characters")
     private String department;
+
     private String role;
 
     public UserProfileDto() {}

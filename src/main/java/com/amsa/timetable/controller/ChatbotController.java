@@ -7,6 +7,7 @@ import com.amsa.timetable.dto.FeedbackRequestDto;
 import com.amsa.timetable.entity.ChatbotFeedback;
 import com.amsa.timetable.repository.ChatbotFeedbackRepository;
 import com.amsa.timetable.service.OfflineNlpChatbotService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -28,7 +29,7 @@ public class ChatbotController {
 
     @PostMapping("/query")
     public ResponseEntity<ChatbotQueryResponse> query(
-            @RequestBody ChatbotQueryRequest request,
+            @Valid @RequestBody(required = false) ChatbotQueryRequest request,
             Authentication auth) {
         String username = auth != null ? auth.getName() : null;
         String role = (auth != null && auth.getAuthorities() != null && !auth.getAuthorities().isEmpty())
@@ -40,7 +41,7 @@ public class ChatbotController {
 
     @PostMapping("/feedback")
     public ResponseEntity<Map<String, Object>> submitFeedback(
-            @RequestBody FeedbackRequestDto dto,
+            @Valid @RequestBody FeedbackRequestDto dto,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "anonymous";
         String role = (auth != null && auth.getAuthorities() != null && !auth.getAuthorities().isEmpty())
@@ -49,12 +50,12 @@ public class ChatbotController {
         ChatbotFeedback feedback = new ChatbotFeedback(
                 username,
                 role,
-                dto.getQuestion() != null ? dto.getQuestion() : "N/A",
-                dto.getDetectedIntent(),
-                dto.getResponseText(),
+                sanitizeText(dto.getQuestion(), "N/A", 500),
+                sanitizeText(dto.getDetectedIntent(), "UNKNOWN", 64),
+                sanitizeText(dto.getResponseText(), "", 1500),
                 dto.getConfidence(),
-                dto.getFeedbackType() != null ? dto.getFeedbackType() : "THUMBS_UP",
-                dto.getCorrectedIntent()
+                dto.getFeedbackType() != null && !dto.getFeedbackType().isBlank() ? dto.getFeedbackType() : "THUMBS_UP",
+                sanitizeText(dto.getCorrectedIntent(), null, 64)
         );
         feedbackRepository.save(feedback);
 
@@ -65,13 +66,13 @@ public class ChatbotController {
     }
 
     @GetMapping("/feedback")
-    @PreAuthorize("hasAnyRole('SUPER_USER', 'ADMIN', 'HOD')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
     public ResponseEntity<List<ChatbotFeedback>> getAllFeedback() {
         return ResponseEntity.ok(feedbackRepository.findAllByOrderByCreatedAtDesc());
     }
 
     @PostMapping("/feedback/{id}/approve")
-    @PreAuthorize("hasAnyRole('SUPER_USER', 'ADMIN', 'HOD')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
     public ResponseEntity<Map<String, Object>> approveFeedbackCorrection(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body) {
@@ -80,7 +81,7 @@ public class ChatbotController {
             return ResponseEntity.notFound().build();
         }
         if (body != null && body.containsKey("correctedIntent")) {
-            feedback.setCorrectedIntent(body.get("correctedIntent"));
+            feedback.setCorrectedIntent(sanitizeText(body.get("correctedIntent"), null, 64));
         }
         feedback.setAdminApproved(true);
         feedbackRepository.save(feedback);
@@ -92,7 +93,7 @@ public class ChatbotController {
     }
 
     @GetMapping("/training-metrics")
-    @PreAuthorize("hasAnyRole('SUPER_USER', 'ADMIN', 'HOD')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
     public ResponseEntity<Map<String, Object>> getTrainingMetrics() {
         Map<String, Object> metrics = new HashMap<>();
         long totalFeedback = feedbackRepository.count();
@@ -124,7 +125,17 @@ public class ChatbotController {
     }
 
     @GetMapping("/test-suite")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
     public ResponseEntity<ChatbotTestResultDto> runTestSuite() {
         return ResponseEntity.ok(chatbotService.runEvaluationTestSuite());
+    }
+
+    private String sanitizeText(String input, String fallback, int maxLen) {
+        if (input == null) return fallback;
+        String clean = input.replaceAll("[\\u0000-\\u001F\\u007F<>]", " ").trim();
+        if (clean.length() > maxLen) {
+            clean = clean.substring(0, maxLen);
+        }
+        return clean.isEmpty() && fallback != null ? fallback : clean;
     }
 }

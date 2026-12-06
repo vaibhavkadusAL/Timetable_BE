@@ -1,9 +1,13 @@
 package com.amsa.timetable.service;
 
 import com.amsa.timetable.entity.Notification;
+import com.amsa.timetable.entity.User;
 import com.amsa.timetable.repository.NotificationRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -31,11 +35,20 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAsRead(Long id) {
-        notificationRepository.findById(id).ifPresent(n -> {
-            n.setRead(true);
-            notificationRepository.save(n);
-        });
+    public void markAsRead(Long id, User actingUser) {
+        Notification n = notificationRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found."));
+
+        boolean targetedToUser = n.getTargetUserId() != null && n.getTargetUserId().equals(actingUser.getId());
+        boolean targetedToRole = n.getTargetUserId() == null && n.getTargetRole() != null
+                && ("ALL".equalsIgnoreCase(n.getTargetRole()) || n.getTargetRole().equalsIgnoreCase(actingUser.getRole()));
+
+        if (!targetedToUser && !targetedToRole) {
+            throw new AccessDeniedException("You are not authorized to modify this notification.");
+        }
+
+        n.setRead(true);
+        notificationRepository.save(n);
     }
 
     @Transactional

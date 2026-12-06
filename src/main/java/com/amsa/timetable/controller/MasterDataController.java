@@ -1,14 +1,20 @@
 package com.amsa.timetable.controller;
 
+import com.amsa.timetable.dto.*;
 import com.amsa.timetable.entity.*;
 import com.amsa.timetable.service.MasterDataService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/master")
+@Validated
+@PreAuthorize("hasAnyAuthority('ROLE_SUPER_USER', 'ROLE_ADMIN', 'ROLE_HOD')")
 public class MasterDataController {
 
     private final MasterDataService masterDataService;
@@ -22,10 +28,10 @@ public class MasterDataController {
     public ResponseEntity<List<Room>> getAllRooms() { return ResponseEntity.ok(masterDataService.getAllRooms()); }
 
     @PostMapping("/rooms")
-    public ResponseEntity<Room> createRoom(@RequestBody Room room) { return ResponseEntity.ok(masterDataService.createRoom(room)); }
+    public ResponseEntity<Room> createRoom(@Valid @RequestBody RoomRequest room) { return ResponseEntity.ok(masterDataService.createRoom(room)); }
 
     @PutMapping("/rooms/{id}")
-    public ResponseEntity<Room> updateRoom(@PathVariable Long id, @RequestBody Room room) { return ResponseEntity.ok(masterDataService.updateRoom(id, room)); }
+    public ResponseEntity<Room> updateRoom(@PathVariable Long id, @Valid @RequestBody RoomRequest room) { return ResponseEntity.ok(masterDataService.updateRoom(id, room)); }
 
     @DeleteMapping("/rooms/{id}")
     public ResponseEntity<Void> deleteRoom(@PathVariable Long id) {
@@ -38,10 +44,10 @@ public class MasterDataController {
     public ResponseEntity<List<Lab>> getAllLabs() { return ResponseEntity.ok(masterDataService.getAllLabs()); }
 
     @PostMapping("/labs")
-    public ResponseEntity<Lab> createLab(@RequestBody Lab lab) { return ResponseEntity.ok(masterDataService.createLab(lab)); }
+    public ResponseEntity<Lab> createLab(@Valid @RequestBody LabRequest lab) { return ResponseEntity.ok(masterDataService.createLab(lab)); }
 
     @PutMapping("/labs/{id}")
-    public ResponseEntity<Lab> updateLab(@PathVariable Long id, @RequestBody Lab lab) { return ResponseEntity.ok(masterDataService.updateLab(id, lab)); }
+    public ResponseEntity<Lab> updateLab(@PathVariable Long id, @Valid @RequestBody LabRequest lab) { return ResponseEntity.ok(masterDataService.updateLab(id, lab)); }
 
     @DeleteMapping("/labs/{id}")
     public ResponseEntity<Void> deleteLab(@PathVariable Long id) {
@@ -54,10 +60,10 @@ public class MasterDataController {
     public ResponseEntity<List<BatchSection>> getAllBatches() { return ResponseEntity.ok(masterDataService.getAllBatches()); }
 
     @PostMapping("/batches")
-    public ResponseEntity<BatchSection> createBatch(@RequestBody BatchSection batch) { return ResponseEntity.ok(masterDataService.createBatch(batch)); }
+    public ResponseEntity<BatchSection> createBatch(@Valid @RequestBody BatchSectionRequest batch) { return ResponseEntity.ok(masterDataService.createBatch(batch)); }
 
     @PutMapping("/batches/{id}")
-    public ResponseEntity<BatchSection> updateBatch(@PathVariable Long id, @RequestBody BatchSection batch) { return ResponseEntity.ok(masterDataService.updateBatch(id, batch)); }
+    public ResponseEntity<BatchSection> updateBatch(@PathVariable Long id, @Valid @RequestBody BatchSectionRequest batch) { return ResponseEntity.ok(masterDataService.updateBatch(id, batch)); }
 
     @DeleteMapping("/batches/{id}")
     public ResponseEntity<Void> deleteBatch(@PathVariable Long id) {
@@ -70,10 +76,10 @@ public class MasterDataController {
     public ResponseEntity<List<Subject>> getAllSubjects() { return ResponseEntity.ok(masterDataService.getAllSubjects()); }
 
     @PostMapping("/subjects")
-    public ResponseEntity<Subject> createSubject(@RequestBody Subject subject) { return ResponseEntity.ok(masterDataService.createSubject(subject)); }
+    public ResponseEntity<Subject> createSubject(@Valid @RequestBody SubjectRequest subject) { return ResponseEntity.ok(masterDataService.createSubject(subject)); }
 
     @PutMapping("/subjects/{id}")
-    public ResponseEntity<Subject> updateSubject(@PathVariable Long id, @RequestBody Subject subject) { return ResponseEntity.ok(masterDataService.updateSubject(id, subject)); }
+    public ResponseEntity<Subject> updateSubject(@PathVariable Long id, @Valid @RequestBody SubjectRequest subject) { return ResponseEntity.ok(masterDataService.updateSubject(id, subject)); }
 
     @DeleteMapping("/subjects/{id}")
     public ResponseEntity<Void> deleteSubject(@PathVariable Long id) {
@@ -86,10 +92,10 @@ public class MasterDataController {
     public ResponseEntity<List<PeriodConfig>> getAllPeriods() { return ResponseEntity.ok(masterDataService.getAllPeriodConfigs()); }
 
     @PostMapping("/periods")
-    public ResponseEntity<PeriodConfig> createPeriod(@RequestBody PeriodConfig config) { return ResponseEntity.ok(masterDataService.createPeriodConfig(config)); }
+    public ResponseEntity<PeriodConfig> createPeriod(@Valid @RequestBody PeriodConfigRequest config) { return ResponseEntity.ok(masterDataService.createPeriodConfig(config)); }
 
     @PostMapping("/periods/bulk")
-    public ResponseEntity<List<PeriodConfig>> bulkSavePeriods(@RequestBody List<PeriodConfig> configs) { return ResponseEntity.ok(masterDataService.saveAllPeriodConfigs(configs)); }
+    public ResponseEntity<List<PeriodConfig>> bulkSavePeriods(@Valid @RequestBody List<@Valid PeriodConfigRequest> configs) { return ResponseEntity.ok(masterDataService.saveAllPeriodConfigs(configs)); }
 
     // --- Allocations ---
     @GetMapping("/allocations")
@@ -99,7 +105,7 @@ public class MasterDataController {
     public ResponseEntity<List<SubjectHourAllocation>> getAllocationsByBatch(@PathVariable Long batchId) { return ResponseEntity.ok(masterDataService.getAllocationsByBatch(batchId)); }
 
     @PostMapping("/allocations")
-    public ResponseEntity<SubjectHourAllocation> saveAllocation(@RequestBody SubjectHourAllocation allocation) { return ResponseEntity.ok(masterDataService.createOrUpdateAllocation(allocation)); }
+    public ResponseEntity<SubjectHourAllocation> saveAllocation(@Valid @RequestBody AllocationRequest allocation) { return ResponseEntity.ok(masterDataService.createOrUpdateAllocation(allocation)); }
 
     @DeleteMapping("/allocations/{id}")
     public ResponseEntity<Void> deleteAllocation(@PathVariable Long id) {

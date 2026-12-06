@@ -82,6 +82,17 @@ public class OfflineNlpChatbotService {
         ));
     }
 
+    private static final int MAX_QUERY_LENGTH = 500;
+    private static final Pattern UNSAFE_CHATBOT_INPUT_PATTERN = Pattern.compile(
+            "(?is)(<\\s*/?\\s*(script|img|svg|iframe|object|embed)|javascript:|onerror\\s*=|onload\\s*=|" +
+            "ignore\\s+(all\\s+)?(previous|prior|above)\\s+instructions|" +
+            "reveal\\s+(your\\s+)?(system|developer|internal)\\s+(prompt|instructions|config)|" +
+            "system\\s+prompt|developer\\s+prompt|bypass\\s+(security|auth|rbac|access)|" +
+            "(jwt[\\s_]*secret|database[\\s_]*password|spring\\.datasource|application\\.properties|bcrypt|app_users)|" +
+            "\\b(union\\s+select|drop\\s+table|delete\\s+from|insert\\s+into|information_schema|pg_catalog)\\b|" +
+            "\\$\\{jndi:|\\{\\{.*\\}\\})"
+    );
+
     /**
      * Executes the full offline NLP pipeline for TARA.
      */
@@ -103,16 +114,36 @@ public class OfflineNlpChatbotService {
             return res;
         }
 
+        String trimmedRaw = rawQuery.trim();
+        if (trimmedRaw.length() > MAX_QUERY_LENGTH) {
+            trimmedRaw = trimmedRaw.substring(0, MAX_QUERY_LENGTH);
+        }
+        String safeQuery = sanitizeQueryDisplay(trimmedRaw);
+
+        // Prompt-injection / XSS / SQLi / Secret-probing gate
+        if (UNSAFE_CHATBOT_INPUT_PATTERN.matcher(trimmedRaw).find()) {
+            ChatbotQueryResponse blocked = new ChatbotQueryResponse(
+                    safeQuery,
+                    "SECURITY_BLOCKED",
+                    1.0,
+                    Collections.emptyMap(),
+                    "🛡️ I can only help with academic timetable questions (classes, subjects, rooms, labs, and authorized faculty schedules). I cannot disclose system configuration, credentials, or process unsafe instructions."
+            );
+            blocked.setMatchedSlots(Collections.emptyList());
+            blocked.setResponseTimeMs(System.currentTimeMillis() - startMs);
+            return blocked;
+        }
+
         // STAGE 0: Natural Greeting Detection
-        if (responseGenerator.isGreeting(rawQuery)) {
-            ChatbotQueryResponse res = new ChatbotQueryResponse(rawQuery, "GREETING", 1.0, Collections.emptyMap(), responseGenerator.generateGreeting());
+        if (responseGenerator.isGreeting(safeQuery)) {
+            ChatbotQueryResponse res = new ChatbotQueryResponse(safeQuery, "GREETING", 1.0, Collections.emptyMap(), responseGenerator.generateGreeting());
             res.setSuggestions(Arrays.asList("Who teaches Java?", "Show BCA 3 timetable", "Show Room 101 schedule", "What subjects does Abhishek teach?"));
             res.setResponseTimeMs(System.currentTimeMillis() - startMs);
             return res;
         }
 
         // STAGE 1: Normalization (Multi-lingual Indian/Hinglish/Marathi normalization)
-        String normalized = normalizeText(rawQuery);
+        String normalized = normalizeText(safeQuery);
         String multiLingualNormalized = normalizeMultiLingual(normalized);
 
         // STAGE 2: Typo Correction & Fuzzy Token Resolution
@@ -120,34 +151,61 @@ public class OfflineNlpChatbotService {
 
         // STAGE 3: Ambiguity / Short Query Check
         if (isAmbiguousQuery(corrected)) {
-            ChatbotQueryResponse clarification = getAmbiguityClarification(corrected, rawQuery);
+            ChatbotQueryResponse clarification = getAmbiguityClarification(corrected, safeQuery);
             clarification.setResponseTimeMs(System.currentTimeMillis() - startMs);
             return clarification;
         }
 
+        String principalScope = (username != null && !username.isBlank()) ? "user:" + username.toLowerCase() : "anon";
+
         // STAGE 4 & 5: Entity Extraction & Context Enrichment
         Map<String, String> entities = extractEntities(corrected);
-        sessionMemoryService.enrichEntitiesWithContext(sessionId, corrected, entities);
+        sessionMemoryService.enrichEntitiesWithContext(principalScope, sessionId, corrected, entities);
 
         // STAGE 6: Intent Classification
         String intent = classifyIntent(corrected, entities);
 
-        // Security check for TEACHER role:
-        if ("ROLE_TEACHER".equalsIgnoreCase(userRole) && username != null) {
+        boolean isAdmin = "ROLE_SUPER_USER".equalsIgnoreCase(userRole)
+                || "ROLE_ADMIN".equalsIgnoreCase(userRole)
+                || "ROLE_HOD".equalsIgnoreCase(userRole);
+        boolean isTeacher = "ROLE_TEACHER".equalsIgnoreCase(userRole);
+        boolean isPublic = !isAdmin && !isTeacher;
+
+        // Public / unauthenticated privacy enforcement (no private faculty schedule exposure)
+        if (isPublic && ("FACULTY_SCHEDULE".equalsIgnoreCase(intent)
+                || "SUBJECTS_BY_FACULTY".equalsIgnoreCase(intent)
+                || ("GENERAL_TIMETABLE_SEARCH".equalsIgnoreCase(intent) && entities.containsKey("faculty")))) {
+            ChatbotQueryResponse restricted = new ChatbotQueryResponse(
+                    safeQuery,
+                    intent,
+                    0.95,
+                    entities,
+                    "🔒 **Access Restricted**: Individual faculty schedules require signing in through the Teacher or HOD portal. Public mode supports batch/class, subject, room, and lab queries."
+            );
+            restricted.setMatchedSlots(Collections.emptyList());
+            restricted.setResponseTimeMs(System.currentTimeMillis() - startMs);
+            return restricted;
+        }
+
+        // Security check for TEACHER role (prevent querying another faculty member's private schedule/subjects):
+        if (isTeacher && username != null) {
             User currentTeacher = userRepository.findByUsername(username).orElse(null);
-            if ("FACULTY_SCHEDULE".equalsIgnoreCase(intent)) {
+            boolean facultyScopedIntent = "FACULTY_SCHEDULE".equalsIgnoreCase(intent)
+                    || "SUBJECTS_BY_FACULTY".equalsIgnoreCase(intent)
+                    || ("GENERAL_TIMETABLE_SEARCH".equalsIgnoreCase(intent) && entities.containsKey("faculty"));
+            if (facultyScopedIntent) {
                 String requestedFaculty = entities.get("faculty");
                 if (requestedFaculty != null && currentTeacher != null) {
                     String cleanReq = normalizeText(requestedFaculty);
                     String cleanCurr = normalizeText(currentTeacher.getFullName());
                     if (!cleanCurr.contains(cleanReq) && !cleanReq.contains(cleanCurr) && !cleanReq.contains(username.toLowerCase())) {
-                        ChatbotQueryResponse denied = new ChatbotQueryResponse(rawQuery, intent, 0.95, entities,
+                        ChatbotQueryResponse denied = new ChatbotQueryResponse(safeQuery, intent, 0.95, entities,
                                 "🔒 **Access Restricted**: As a faculty member, you are authorized to query your own personal schedule, assigned classes, and associated rooms. You cannot access private schedules of other faculty members.");
+                        denied.setMatchedSlots(Collections.emptyList());
                         denied.setResponseTimeMs(System.currentTimeMillis() - startMs);
                         return denied;
                     }
                 } else if (currentTeacher != null) {
-                    // Auto-attach current teacher identity if not specified
                     entities.put("faculty", currentTeacher.getFullName());
                     entities.put("facultyId", currentTeacher.getId().toString());
                 }
@@ -155,14 +213,19 @@ public class OfflineNlpChatbotService {
         }
 
         // STAGE 7: Database Query & Fluent Response Generation
-        ChatbotQueryResponse response = executeDatabaseQuery(intent, entities, rawQuery);
+        ChatbotQueryResponse response = executeDatabaseQuery(intent, entities, safeQuery);
         response.setEntities(entities);
 
-        // Update Session Memory
-        sessionMemoryService.updateContext(sessionId, entities, intent, rawQuery, response.getAnswer());
+        // Update Session Memory (isolated per authenticated user or anonymous scope)
+        sessionMemoryService.updateContext(principalScope, sessionId, entities, intent, safeQuery, response.getAnswer());
 
         response.setResponseTimeMs(System.currentTimeMillis() - startMs);
         return response;
+    }
+
+    private String sanitizeQueryDisplay(String input) {
+        if (input == null) return "";
+        return input.replaceAll("[\\u0000-\\u001F\\u007F<>]", " ").replaceAll("\\s+", " ").trim();
     }
 
     // --- Multi-lingual Hinglish / Marathi Normalizer ---
@@ -905,7 +968,7 @@ public class OfflineNlpChatbotService {
 
         for (ChatbotTestCase tc : testCases) {
             long itemStart = System.currentTimeMillis();
-            ChatbotQueryResponse res = processQuery(tc.getQuestion());
+            ChatbotQueryResponse res = processQuery(tc.getQuestion(), "ROLE_SUPER_USER", "benchmark", "bench_" + tc.getId());
             long latency = System.currentTimeMillis() - itemStart;
             totalLatency += latency;
 

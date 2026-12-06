@@ -13,22 +13,36 @@ public class SessionMemoryService {
 
     private final Map<String, ConversationContext> sessions = new ConcurrentHashMap<>();
     private static final Duration SESSION_TIMEOUT = Duration.ofMinutes(30);
+    private static final int MAX_SESSIONS = 2000;
 
     public ConversationContext getOrCreateContext(String sessionId) {
-        if (sessionId == null || sessionId.trim().isEmpty()) {
-            sessionId = "default_session";
-        }
+        return getOrCreateContext("anon", sessionId);
+    }
+
+    public ConversationContext getOrCreateContext(String principalScope, String sessionId) {
+        String scopedKey = buildScopedKey(principalScope, sessionId);
         cleanupExpiredSessions();
-        return sessions.computeIfAbsent(sessionId, ConversationContext::new);
+        if (sessions.size() >= MAX_SESSIONS && !sessions.containsKey(scopedKey)) {
+            evictOldestSession();
+        }
+        return sessions.computeIfAbsent(scopedKey, ConversationContext::new);
     }
 
     public void updateContext(String sessionId, Map<String, String> entities, String intent, String query, String answer) {
-        ConversationContext context = getOrCreateContext(sessionId);
+        updateContext("anon", sessionId, entities, intent, query, answer);
+    }
+
+    public void updateContext(String principalScope, String sessionId, Map<String, String> entities, String intent, String query, String answer) {
+        ConversationContext context = getOrCreateContext(principalScope, sessionId);
         context.updateWithEntities(entities, intent, query, answer);
     }
 
     public void enrichEntitiesWithContext(String sessionId, String normalizedText, Map<String, String> entities) {
-        ConversationContext context = getOrCreateContext(sessionId);
+        enrichEntitiesWithContext("anon", sessionId, normalizedText, entities);
+    }
+
+    public void enrichEntitiesWithContext(String principalScope, String sessionId, String normalizedText, Map<String, String> entities) {
+        ConversationContext context = getOrCreateContext(principalScope, sessionId);
 
         // 1. Follow-up "his timetable" / "her timetable" / "his schedule"
         if ((normalizedText.contains("his timetable") || normalizedText.contains("her timetable") ||
@@ -71,10 +85,37 @@ public class SessionMemoryService {
         }
     }
 
+    private String buildScopedKey(String principalScope, String sessionId) {
+        String cleanScope = (principalScope == null || principalScope.isBlank())
+                ? "anon"
+                : principalScope.trim().replaceAll("[^a-zA-Z0-9._:-]", "");
+        String cleanSession = (sessionId == null || sessionId.isBlank())
+                ? "default_session"
+                : sessionId.trim().replaceAll("[^a-zA-Z0-9._-]", "");
+        if (cleanSession.length() > 64) {
+            cleanSession = cleanSession.substring(0, 64);
+        }
+        return cleanScope + ":" + cleanSession;
+    }
+
     private void cleanupExpiredSessions() {
         Instant now = Instant.now();
         sessions.entrySet().removeIf(entry ->
                 Duration.between(entry.getValue().getLastUpdated(), now).compareTo(SESSION_TIMEOUT) > 0
         );
+    }
+
+    private void evictOldestSession() {
+        String oldestKey = null;
+        Instant oldestTime = Instant.MAX;
+        for (Map.Entry<String, ConversationContext> e : sessions.entrySet()) {
+            if (e.getValue().getLastUpdated().isBefore(oldestTime)) {
+                oldestTime = e.getValue().getLastUpdated();
+                oldestKey = e.getKey();
+            }
+        }
+        if (oldestKey != null) {
+            sessions.remove(oldestKey);
+        }
     }
 }

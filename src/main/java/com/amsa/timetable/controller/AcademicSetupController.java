@@ -1,10 +1,13 @@
 package com.amsa.timetable.controller;
 
+import com.amsa.timetable.dto.AcademicYearRequest;
+import com.amsa.timetable.dto.DepartmentRequest;
 import com.amsa.timetable.entity.AcademicYear;
 import com.amsa.timetable.entity.Department;
 import com.amsa.timetable.repository.AcademicYearRepository;
 import com.amsa.timetable.repository.DepartmentRepository;
 import com.amsa.timetable.service.AuditService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,20 +33,18 @@ public class AcademicSetupController {
         this.auditService = auditService;
     }
 
-    // --- Academic Years ---
     @GetMapping("/years")
     public ResponseEntity<List<AcademicYear>> getAllYears() {
         return ResponseEntity.ok(academicYearRepository.findAll());
     }
 
     @PostMapping("/years")
-    public ResponseEntity<AcademicYear> createYear(@RequestBody AcademicYear year) {
-        if (year.getTerm() == null || year.getTerm().trim().isEmpty()) {
-            year.setTerm("ODD_SEMESTER");
-        }
-        if (year.getYearCode() == null || year.getYearCode().trim().isEmpty()) {
-            year.setYearCode("2026-27");
-        }
+    public ResponseEntity<AcademicYear> createYear(@Valid @RequestBody AcademicYearRequest req) {
+        String code = req.getEffectiveYearCode();
+        if (code == null) code = "2026-27";
+        String term = (req.getTerm() != null && !req.getTerm().isBlank()) ? req.getTerm().trim() : "ODD_SEMESTER";
+
+        AcademicYear year = new AcademicYear(code, term, req.isCurrent(), req.getStartDate(), req.getEndDate());
         if (year.isCurrent()) {
             academicYearRepository.findAll().forEach(y -> {
                 y.setCurrent(false);
@@ -58,12 +59,12 @@ public class AcademicSetupController {
     @PutMapping("/years/{id}/set-current")
     @Transactional
     public ResponseEntity<AcademicYear> setCurrentYear(@PathVariable Long id) {
+        AcademicYear current = academicYearRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Academic year not found."));
         academicYearRepository.findAll().forEach(y -> {
             y.setCurrent(false);
             academicYearRepository.save(y);
         });
-        AcademicYear current = academicYearRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Academic year not found: " + id));
         current.setCurrent(true);
         AcademicYear saved = academicYearRepository.save(current);
         auditService.log("SET_CURRENT_ACADEMIC_YEAR", "AcademicYear", saved.getId().toString(), "Set current academic year: " + saved.getYearCode());
@@ -77,35 +78,41 @@ public class AcademicSetupController {
         return ResponseEntity.noContent().build();
     }
 
-    // --- Departments ---
     @GetMapping("/departments")
     public ResponseEntity<List<Department>> getAllDepartments() {
         return ResponseEntity.ok(departmentRepository.findAll());
     }
 
     @PostMapping("/departments")
-    public ResponseEntity<Department> createDepartment(@RequestBody Department dept) {
-        if (dept.getDepartmentCode() == null || dept.getDepartmentCode().trim().isEmpty()) {
-            dept.setDepartmentCode("DEPT");
-        }
-        if (dept.getDepartmentName() == null || dept.getDepartmentName().trim().isEmpty()) {
-            dept.setDepartmentName("Department of " + dept.getDepartmentCode());
-        }
+    public ResponseEntity<Department> createDepartment(@Valid @RequestBody DepartmentRequest req) {
+        String code = req.getEffectiveCode() != null ? req.getEffectiveCode().toUpperCase() : "DEPT";
+        String name = req.getEffectiveName() != null ? req.getEffectiveName() : "Department of " + code;
+
+        Department dept = new Department(code, name, req.getHodName(), req.getContactEmail(), req.getBuilding());
+        if (req.getFloor() != null) dept.setFloor(req.getFloor());
+        if (req.getDescription() != null) dept.setDescription(req.getDescription());
+        if (req.getCoursesCount() != null) dept.setCoursesCount(req.getCoursesCount());
+        dept.setActive(req.isActive());
+
         Department saved = departmentRepository.save(dept);
         auditService.log("CREATE_DEPARTMENT", "Department", saved.getId().toString(), "Created department: " + saved.getDepartmentName());
         return ResponseEntity.ok(saved);
     }
 
     @PutMapping("/departments/{id}")
-    public ResponseEntity<Department> updateDepartment(@PathVariable Long id, @RequestBody Department dept) {
+    public ResponseEntity<Department> updateDepartment(@PathVariable Long id, @Valid @RequestBody DepartmentRequest req) {
         Department existing = departmentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Department not found: " + id));
-        existing.setDepartmentCode(dept.getDepartmentCode());
-        existing.setDepartmentName(dept.getDepartmentName());
-        existing.setHodName(dept.getHodName());
-        existing.setContactEmail(dept.getContactEmail());
-        existing.setBuilding(dept.getBuilding());
-        existing.setActive(dept.isActive());
+                .orElseThrow(() -> new IllegalArgumentException("Department not found."));
+        if (req.getEffectiveCode() != null) existing.setDepartmentCode(req.getEffectiveCode().toUpperCase());
+        if (req.getEffectiveName() != null) existing.setDepartmentName(req.getEffectiveName());
+        if (req.getHodName() != null) existing.setHodName(req.getHodName());
+        if (req.getContactEmail() != null) existing.setContactEmail(req.getContactEmail());
+        if (req.getBuilding() != null) existing.setBuilding(req.getBuilding());
+        if (req.getFloor() != null) existing.setFloor(req.getFloor());
+        if (req.getDescription() != null) existing.setDescription(req.getDescription());
+        if (req.getCoursesCount() != null) existing.setCoursesCount(req.getCoursesCount());
+        existing.setActive(req.isActive());
+
         Department saved = departmentRepository.save(existing);
         auditService.log("UPDATE_DEPARTMENT", "Department", saved.getId().toString(), "Updated department: " + saved.getDepartmentName());
         return ResponseEntity.ok(saved);

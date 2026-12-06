@@ -30,3 +30,8 @@ target/
 
 ### VS Code ###
 .vscode/
+
+### Security: Never commit local env or logs ###
+.env
+.env.*
+*.log

@@ -64,7 +64,13 @@ public class PublicTimetableController {
     public ResponseEntity<TimetableGridDto> getPublicGrid(
             @RequestParam(defaultValue = "BATCH") String scopeType,
             @RequestParam(required = false) Long scopeId) {
-        return ResponseEntity.ok(queryService.getGrid(scopeType, scopeId != null ? scopeId : 1L));
+        String normalizedScope = scopeType != null ? scopeType.trim().toUpperCase() : "BATCH";
+        if (!"BATCH".equals(normalizedScope) && !"CLASS".equals(normalizedScope)
+                && !"ROOM".equals(normalizedScope) && !"LAB".equals(normalizedScope)) {
+            throw new IllegalArgumentException("Public timetable viewer supports only BATCH, CLASS, ROOM, or LAB scopes.");
+        }
+        String effectiveScope = "BATCH".equals(normalizedScope) ? "CLASS" : normalizedScope;
+        return ResponseEntity.ok(queryService.getGrid(effectiveScope, scopeId != null ? scopeId : 1L));
     }
 
     @GetMapping({"/batch/{id}", "/timetable/batch/{id}"})

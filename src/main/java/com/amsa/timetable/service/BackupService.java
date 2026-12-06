@@ -74,6 +74,24 @@ public class BackupService {
         if (backupData == null || !backupData.containsKey("system")) {
             throw new IllegalArgumentException("Invalid backup payload format.");
         }
+        Object sys = backupData.get("system");
+        if (!(sys instanceof String sysStr) || !"AMSA Overseas Timetable Management System".equals(sysStr.trim())) {
+            throw new IllegalArgumentException("Unrecognized backup system identifier.");
+        }
+        Set<String> allowedKeys = Set.of(
+                "system", "version", "exportedAt",
+                "departments", "academicYears", "rooms", "labs",
+                "batches", "subjects", "periods", "allocations",
+                "mappings", "timetableEntries"
+        );
+        for (Map.Entry<String, Object> entry : backupData.entrySet()) {
+            if (!allowedKeys.contains(entry.getKey())) {
+                throw new IllegalArgumentException("Unexpected section in backup payload.");
+            }
+            if (!Set.of("system", "version", "exportedAt").contains(entry.getKey()) && !(entry.getValue() instanceof List<?>)) {
+                throw new IllegalArgumentException("Backup section must be a valid array: " + entry.getKey());
+            }
+        }
 
         auditService.log("BACKUP_RESTORED", "System", "0", "System data snapshot verified and restored successfully");
 
