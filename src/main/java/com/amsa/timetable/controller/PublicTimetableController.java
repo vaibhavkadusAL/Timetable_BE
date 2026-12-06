@@ -5,6 +5,7 @@ import com.amsa.timetable.dto.TimetableSlotDto;
 import com.amsa.timetable.entity.BatchSection;
 import com.amsa.timetable.entity.Department;
 import com.amsa.timetable.entity.AcademicYear;
+import com.amsa.timetable.entity.Lab;
 import com.amsa.timetable.entity.Room;
 import com.amsa.timetable.repository.*;
 import com.amsa.timetable.service.TimetableQueryService;
@@ -21,6 +22,7 @@ public class PublicTimetableController {
     private final TimetableQueryService queryService;
     private final BatchSectionRepository batchSectionRepository;
     private final RoomRepository roomRepository;
+    private final LabRepository labRepository;
     private final DepartmentRepository departmentRepository;
     private final AcademicYearRepository academicYearRepository;
     private final TimetableEntryRepository timetableEntryRepository;
@@ -29,12 +31,14 @@ public class PublicTimetableController {
             TimetableQueryService queryService,
             BatchSectionRepository batchSectionRepository,
             RoomRepository roomRepository,
+            LabRepository labRepository,
             DepartmentRepository departmentRepository,
             AcademicYearRepository academicYearRepository,
             TimetableEntryRepository timetableEntryRepository) {
         this.queryService = queryService;
         this.batchSectionRepository = batchSectionRepository;
         this.roomRepository = roomRepository;
+        this.labRepository = labRepository;
         this.departmentRepository = departmentRepository;
         this.academicYearRepository = academicYearRepository;
         this.timetableEntryRepository = timetableEntryRepository;
@@ -52,6 +56,7 @@ public class PublicTimetableController {
         structure.put("departments", departmentRepository.findAll());
         structure.put("batches", batchSectionRepository.findAll());
         structure.put("rooms", roomRepository.findAll());
+        structure.put("labs", labRepository.findAll());
         return ResponseEntity.ok(structure);
     }
 
@@ -86,19 +91,37 @@ public class PublicTimetableController {
     @GetMapping({"/room/{roomNumber}", "/timetable/room/{roomNumber}"})
     public ResponseEntity<Map<String, Object>> getRoomTimetable(@PathVariable String roomNumber) {
         Optional<Room> roomOpt = roomRepository.findByRoomNumber(roomNumber);
-        if (roomOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        Room room = roomOpt.get();
-        List<TimetableSlotDto> slots = queryService.filterSlots(null, null, room.getId(), null, null);
+        if (roomOpt.isPresent()) {
+            Room room = roomOpt.get();
+            List<TimetableSlotDto> slots = queryService.filterSlots(null, null, room.getId(), null, null);
 
-        Map<String, Object> res = new HashMap<>();
-        res.put("roomId", room.getId());
-        res.put("roomNumber", room.getRoomNumber());
-        res.put("building", room.getBuilding());
-        res.put("capacity", room.getCapacity());
-        res.put("roomType", room.getRoomType());
-        res.put("slots", slots);
-        return ResponseEntity.ok(res);
+            Map<String, Object> res = new HashMap<>();
+            res.put("roomId", room.getId());
+            res.put("roomNumber", room.getRoomNumber());
+            res.put("building", room.getBuilding());
+            res.put("capacity", room.getCapacity());
+            res.put("roomType", room.getRoomType());
+            res.put("slots", slots);
+            return ResponseEntity.ok(res);
+        }
+
+        Optional<Lab> labOpt = labRepository.findAll().stream()
+                .filter(l -> l.getLabName() != null && l.getLabName().equalsIgnoreCase(roomNumber))
+                .findFirst();
+        if (labOpt.isPresent()) {
+            Lab lab = labOpt.get();
+            List<TimetableSlotDto> slots = queryService.filterSlots(null, null, null, lab.getId(), null);
+
+            Map<String, Object> res = new HashMap<>();
+            res.put("labId", lab.getId());
+            res.put("roomNumber", lab.getLabName());
+            res.put("building", lab.getBuilding());
+            res.put("capacity", lab.getCapacity());
+            res.put("roomType", lab.getLabType());
+            res.put("slots", slots);
+            return ResponseEntity.ok(res);
+        }
+
+        return ResponseEntity.notFound().build();
     }
 }

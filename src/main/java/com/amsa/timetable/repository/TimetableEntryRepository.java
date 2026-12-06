@@ -1,15 +1,16 @@
 package com.amsa.timetable.repository;
 
 import com.amsa.timetable.entity.TimetableEntry;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Repository
-public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, Long> {
+public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, Long>, JpaSpecificationExecutor<TimetableEntry> {
 
     List<TimetableEntry> findByBatchSectionId(Long batchId);
 
@@ -26,17 +27,31 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
 
     List<TimetableEntry> findByTimetableVersion(Integer timetableVersion);
 
-    @Query("SELECT t FROM TimetableEntry t WHERE " +
-           "(:batchId IS NULL OR t.batchSection.id = :batchId) AND " +
-           "(:facultyId IS NULL OR t.faculty.id = :facultyId) AND " +
-           "(:roomId IS NULL OR t.room.id = :roomId) AND " +
-           "(:labId IS NULL OR t.lab.id = :labId) AND " +
-           "(:dayOfWeek IS NULL OR LOWER(t.dayOfWeek) = LOWER(:dayOfWeek))")
-    List<TimetableEntry> filterTimetable(
-            @Param("batchId") Long batchId,
-            @Param("facultyId") Long facultyId,
-            @Param("roomId") Long roomId,
-            @Param("labId") Long labId,
-            @Param("dayOfWeek") String dayOfWeek
-    );
+    default List<TimetableEntry> filterTimetable(
+            Long batchId,
+            Long facultyId,
+            Long roomId,
+            Long labId,
+            String dayOfWeek
+    ) {
+        return findAll((root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (batchId != null) {
+                predicates.add(cb.equal(root.get("batchSection").get("id"), batchId));
+            }
+            if (facultyId != null) {
+                predicates.add(cb.equal(root.get("faculty").get("id"), facultyId));
+            }
+            if (roomId != null) {
+                predicates.add(cb.equal(root.get("room").get("id"), roomId));
+            }
+            if (labId != null) {
+                predicates.add(cb.equal(root.get("lab").get("id"), labId));
+            }
+            if (dayOfWeek != null && !dayOfWeek.trim().isEmpty()) {
+                predicates.add(cb.equal(cb.lower(root.get("dayOfWeek")), dayOfWeek.trim().toLowerCase()));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        });
+    }
 }

@@ -116,4 +116,19 @@ public class TeacherService {
                 "Teacher " + teacher.getUsername() + " updated slot preferences");
         return mappingRepository.findByFacultyId(teacher.getId());
     }
+
+    @Transactional
+    public List<FacultySubjectMapping> applyDefaultPreference(String username, String preferredDay, Integer preferredPeriodNumber, String preferenceNote) {
+        User teacher = getAuthenticatedTeacher(username);
+        List<FacultySubjectMapping> existing = mappingRepository.findByFacultyId(teacher.getId());
+        for (FacultySubjectMapping m : existing) {
+            if (preferredDay != null) m.setPreferredDay(preferredDay);
+            if (preferredPeriodNumber != null) m.setPreferredPeriodNumber(preferredPeriodNumber);
+            if (preferenceNote != null) m.setPreferenceNote(preferenceNote);
+        }
+        mappingRepository.saveAll(existing);
+        auditService.log("UPDATE_TEACHER_PREFERENCES", "FacultySubjectMapping", teacher.getId().toString(),
+                "Teacher " + teacher.getUsername() + " updated slot preferences");
+        return mappingRepository.findByFacultyId(teacher.getId());
+    }
 }

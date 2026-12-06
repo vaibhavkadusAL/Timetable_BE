@@ -4,6 +4,9 @@ import com.amsa.timetable.dto.TimetableSlotDto;
 import com.amsa.timetable.dto.UserProfileDto;
 import com.amsa.timetable.entity.FacultySubjectMapping;
 import com.amsa.timetable.service.TeacherService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -18,9 +21,11 @@ import java.util.Map;
 public class TeacherController {
 
     private final TeacherService teacherService;
+    private final ObjectMapper objectMapper;
 
-    public TeacherController(TeacherService teacherService) {
+    public TeacherController(TeacherService teacherService, ObjectMapper objectMapper) {
         this.teacherService = teacherService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/profile")
@@ -51,7 +56,14 @@ public class TeacherController {
     @PostMapping("/preferences")
     public ResponseEntity<List<FacultySubjectMapping>> updateMyPreferences(
             Authentication auth,
-            @RequestBody List<FacultySubjectMapping> mappings) {
-        return ResponseEntity.ok(teacherService.updateMyPreferences(auth.getName(), mappings));
+            @RequestBody JsonNode payload) {
+        if (payload != null && payload.isArray()) {
+            List<FacultySubjectMapping> mappings = objectMapper.convertValue(payload, new TypeReference<>() {});
+            return ResponseEntity.ok(teacherService.updateMyPreferences(auth.getName(), mappings));
+        }
+        String preferredDay = payload != null && payload.hasNonNull("preferredDay") ? payload.get("preferredDay").asText() : null;
+        Integer preferredPeriod = payload != null && payload.hasNonNull("preferredPeriodNumber") ? payload.get("preferredPeriodNumber").asInt() : null;
+        String preferenceNote = payload != null && payload.hasNonNull("preferenceNote") ? payload.get("preferenceNote").asText() : null;
+        return ResponseEntity.ok(teacherService.applyDefaultPreference(auth.getName(), preferredDay, preferredPeriod, preferenceNote));
     }
 }

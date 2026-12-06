@@ -22,7 +22,7 @@ public class NotificationController {
         this.userRepository = userRepository;
     }
 
-    @GetMapping
+    @GetMapping({"", "/my"})
     public ResponseEntity<List<Notification>> getMyNotifications(Authentication auth) {
         if (auth == null || !auth.isAuthenticated()) {
             return ResponseEntity.ok(List.of());
@@ -34,13 +34,13 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.getNotificationsForUser(user.getRole(), user.getId()));
     }
 
-    @PostMapping("/{id}/read")
+    @RequestMapping(value = "/{id}/read", method = {RequestMethod.POST, RequestMethod.PUT})
     public ResponseEntity<Void> markAsRead(@PathVariable Long id) {
         notificationService.markAsRead(id);
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/mark-all-read")
+    @RequestMapping(value = {"/mark-all-read", "/read-all"}, method = {RequestMethod.POST, RequestMethod.PUT})
     public ResponseEntity<Void> markAllAsRead(Authentication auth) {
         if (auth != null && auth.isAuthenticated()) {
             User user = userRepository.findByUsername(auth.getName()).orElse(null);
