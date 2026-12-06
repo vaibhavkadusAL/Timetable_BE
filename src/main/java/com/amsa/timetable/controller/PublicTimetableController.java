@@ -40,6 +40,11 @@ public class PublicTimetableController {
         this.timetableEntryRepository = timetableEntryRepository;
     }
 
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, String>> health() {
+        return ResponseEntity.ok(Map.of("status", "UP", "service", "timetable-backend"));
+    }
+
     @GetMapping({"/structure", "/academic-structure"})
     public ResponseEntity<Map<String, Object>> getAcademicStructure() {
         Map<String, Object> structure = new HashMap<>();

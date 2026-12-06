@@ -19,6 +19,7 @@ COPY --from=build /app/target/*.jar app.jar
 
 # Render provides the port dynamically via $PORT
 ENV PORT=8080
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=48m"
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

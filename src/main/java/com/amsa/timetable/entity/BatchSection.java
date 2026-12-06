@@ -39,7 +39,7 @@ public class BatchSection {
     @Column(name = "status")
     private String status = "ACTIVE";
 
-    @Column(name = "year")
+    @Column(name = "`year`")
     private Integer year = 2026;
 
     @Column(name = "created_at")

@@ -55,7 +55,7 @@ public class TimetableEntry {
     @Column(name = "status")
     private String status = "FINALIZED";
 
-    @Column(name = "day")
+    @Column(name = "`day`")
     private String legacyDay;
 
     @Column(name = "period_id")
